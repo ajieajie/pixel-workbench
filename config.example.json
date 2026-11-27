@@ -13,5 +13,6 @@
   "comfy_output_dir": "",
   "comfy_temp_dir": "",
   "api_pool_path": "",
-  "pixel_api_script": ""
+  "pixel_api_script": "",
+  "python_exe": ""
 }

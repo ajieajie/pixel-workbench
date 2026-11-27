@@ -57,6 +57,8 @@ copy config.example.json config.json   # 按自己的 ComfyUI / 模型 / Token �
 
 > ComfyUI 直接由 venv 里的 python 拉起，不经过 `启动-ComfyUI-6GB.bat`（那个脚本里的中文注释在非 UTF-8 控制台会解析失败）。
 
+> 打开方式：双击 `像素工作台.html` 就行。服务没起时页面会自己调 `pwbench://` 把工作台和 ComfyUI 一起拉起来；ComfyUI 冷启动的 60–120 秒里页面每 5 秒探一次，连上后自动灌入底模 / LoRA / pixelmon 信息并点亮状态灯，不用手动点「重新连接」。
+
 ### v1.2 新增
 
 - 全新的 `launcher.ps1` 统一启动器：`$args` 冲突、中文编码、并发重复启动、启动顺序四个问题已修
@@ -80,7 +82,16 @@ copy config.example.json config.json   # 按自己的 ComfyUI / 模型 / Token �
 - 素材库文件名搜索，以及处理、拼表、下载、删除操作
 - 后处理预览增加请求序号，避免快速拖动参数时旧结果覆盖新结果
 
-依赖：Python 3.10+、`pip install pillow numpy`（本机已装好 Pillow 13 / numpy 2.5）。
+依赖：Python 3.10+ 以及 `pillow`、`numpy`。本机把环境单独放在 **`D:\AI\venvs\pixel-workbench`**，不占项目盘，也避免和 ComfyUI 的 venv 互相牵连。
+
+启动器按 `PB_PYTHON` → `config.json` 的 `python_exe` → `D:\AI\venvs\pixel-workbench` → 项目 `.venv` → ComfyUI 的 venv → `py -3` → PATH 的顺序逐个探测，并且必须真的 `import PIL, numpy` 通过才采用，所以不再依赖系统 PATH。
+
+重建环境（换机器或误删时）：
+
+```
+py -3 -m venv D:\AI\venvs\pixel-workbench
+D:\AI\venvs\pixel-workbench\Scripts\python.exe -m pip install pillow numpy
+```
 
 ---
 

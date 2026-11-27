@@ -862,6 +862,8 @@ async function startAutoBoot() {
       toast('本地服务已就绪');
       await loadConfig().catch(() => {});
       await Promise.allSettled([loadPalettes(), loadModels(), loadAssets(), loadPresets(), loadProviders(), loadCodeKinds(), loadPixelmonInfo()]);
+      // ComfyUI 还在冷启动时，继续自动探测，连上后自动补齐模型列表
+      if (!st.comfyui.ok) watchComfyReady();
       return true;
     }
 
@@ -958,6 +960,7 @@ function setView(v) {
 async function refreshStatus() {
   try {
     const st = await api('/api/status', undefined, 'GET');
+    const prevComfyOk = !!(S.status && S.status.comfyui && S.status.comfyui.ok);
     S.status = st;
     clearServiceError();
     setChip('#st-comfy', st.comfyui.ok, st.comfyui.ok ? '已连接' : '未连接', st.comfyui.msg);
@@ -965,6 +968,10 @@ async function refreshStatus() {
     S.pl = st.pixellab;
     if (S.gen.backend === 'pixellab') $('#backend-hint').textContent = backendHint('pixellab');
     setChip('#st-poll', true, '', '免 key · 有限流');
+    // ComfyUI 从“加载中”变“已连接”时自动补齐底模/LoRA/pixelmon 列表，用户不用点重新连接
+    if (st.comfyui.ok && !prevComfyOk) {
+      Promise.allSettled([loadModels(), loadPixelmonInfo()]);
+    }
     return true;
   } catch (e) {
     S.status = null;
@@ -972,6 +979,16 @@ async function refreshStatus() {
     setChip('#st-pl', false, '无法检测', '先恢复本地服务连接');
     return false;
   }
+}
+
+// ComfyUI 首次加载要 60-120 秒：在这段时间里每 5 秒探一次，连上就自动把模型列表灌满。
+function watchComfyReady(maxMs = 300000) {
+  const t0 = Date.now();
+  const timer = setInterval(async () => {
+    if (Date.now() - t0 > maxMs) { clearInterval(timer); return; }
+    const serverOk = await refreshStatus();
+    if (serverOk && S.status && S.status.comfyui && S.status.comfyui.ok) clearInterval(timer);
+  }, 5000);
 }
 function setChip(sel, ok, val, title) {
   const c = $(sel);
@@ -2227,6 +2244,7 @@ async function init() {
   if (serverOk) {
     await loadConfig();
     await Promise.allSettled([loadPalettes(), loadModels(), loadAssets(), loadPresets(), loadProviders(), loadCodeKinds(), loadPixelmonInfo()]);
+    if (!S.status || !S.status.comfyui || !S.status.comfyui.ok) watchComfyReady();
   } else {
     $('#sel-ckpt').innerHTML = '<option value="">本地服务未启动</option>';
     $('#sel-lora').innerHTML = '<option value="">正在自动启动服务…</option>';

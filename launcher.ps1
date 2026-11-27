@@ -83,6 +83,10 @@ function Start-ComfyUIAsync {
 function Resolve-Python {
     $cands = @()
     if ($env:PB_PYTHON -and (Test-Path $env:PB_PYTHON)) { $cands += ,@($env:PB_PYTHON, @()) }
+    if ($Cfg -and $Cfg.python_exe -and (Test-Path $Cfg.python_exe)) { $cands += ,@($Cfg.python_exe, @()) }
+    # 默认装在 D 盘，避免占用项目盘/系统盘
+    $dVenv = 'D:\AI\venvs\pixel-workbench\Scripts\python.exe'
+    if (Test-Path $dVenv) { $cands += ,@($dVenv, @()) }
     $localVenv = Join-Path $Root '.venv\Scripts\python.exe'
     if (Test-Path $localVenv) { $cands += ,@($localVenv, @()) }
     if ($ComfyDir) {
@@ -121,7 +125,7 @@ function Ensure-Workbench {
     $py = Resolve-Python
     if (-not $py) {
         Write-Log '[错误] 找不到可用的 Python（需要 3.10+ 且已装 Pillow、numpy）。'
-        Write-Log ('       修法：cd "' + $Root + '"; py -3 -m venv .venv; .\.venv\Scripts\python.exe -m pip install pillow numpy')
+        Write-Log ('       修法：py -3 -m venv D:\AI\venvs\pixel-workbench; D:\AI\venvs\pixel-workbench\Scripts\python.exe -m pip install pillow numpy')
         return $false
     }
     $pyArgs = (@($py.pre) + @('server.py') | Where-Object { $_ }) -join ' '
@@ -235,7 +239,8 @@ switch ($Mode) {
     default {
         if (-not (Test-Protocol)) { Register-Protocol }
         if (-not (Test-Autostart)) { Register-Autostart }
-        $code = Invoke-Start -OpenPage
+        # -Silent 是协议/登录自启的静默入口：只拉服务，不额外弹一次浏览器
+        $code = if ($Silent) { Invoke-Start } else { Invoke-Start -OpenPage }
         exit $code
     }
 }
