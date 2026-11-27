@@ -21,3 +21,6 @@ assets/out/_selftest_*
 Thumbs.db
 .DS_Store
 desktop.ini
+
+# 本地 Python 环境（各自用 py -3 -m venv .venv 生成）
+.venv/

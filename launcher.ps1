@@ -78,14 +78,55 @@ function Start-ComfyUIAsync {
     return 'starting'
 }
 
+# 找一个能跑工作台的 Python：优先项目自带 .venv，其次 ComfyUI 的 venv，最后才是 PATH 里的 python。
+# 必须实际 import PIL / numpy 才算可用，避免拿到没装依赖的系统 Python（例如只装了 py launcher 的裸 3.12）。
+function Resolve-Python {
+    $cands = @()
+    if ($env:PB_PYTHON -and (Test-Path $env:PB_PYTHON)) { $cands += ,@($env:PB_PYTHON, @()) }
+    $localVenv = Join-Path $Root '.venv\Scripts\python.exe'
+    if (Test-Path $localVenv) { $cands += ,@($localVenv, @()) }
+    if ($ComfyDir) {
+        $comfyPy = Join-Path $ComfyDir 'venv\Scripts\python.exe'
+        if (Test-Path $comfyPy) { $cands += ,@($comfyPy, @()) }
+    }
+    $pyLauncher = Join-Path $env:SystemRoot 'System32\py.exe'
+    if (Test-Path $pyLauncher) { $cands += ,@($pyLauncher, @('-3')) }
+    foreach ($p in @(
+            (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'),
+            (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'),
+            (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python311\python.exe'),
+            (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python310\python.exe'),
+            'C:\Python313\python.exe', 'C:\Python312\python.exe',
+            'C:\Python311\python.exe', 'C:\Python310\python.exe')) {
+        if (Test-Path $p) { $cands += ,@($p, @()) }
+    }
+    $onPath = Get-Command python -ErrorAction SilentlyContinue
+    if ($onPath) { $cands += ,@($onPath.Source, @()) }
+
+    foreach ($c in $cands) {
+        $exe = $c[0]; $pre = $c[1]
+        try {
+            $probe = & $exe @pre -c "import PIL, numpy" 2>&1
+            if ($LASTEXITCODE -eq 0) { return @{ exe = $exe; pre = $pre } }
+            Write-Log ('[提示] 跳过 ' + $exe + '：缺 Pillow/numpy')
+        } catch {
+            Write-Log ('[提示] 跳过 ' + $exe + '：' + $_.Exception.Message)
+        }
+    }
+    return $null
+}
+
 function Ensure-Workbench {
     if (Test-Port 8765) { return $true }
-    $py = Get-Command python -ErrorAction SilentlyContinue
+    $py = Resolve-Python
     if (-not $py) {
-        Write-Log '[错误] 未找到 python，请安装 Python 3.10+ 并加入 PATH。'
+        Write-Log '[错误] 找不到可用的 Python（需要 3.10+ 且已装 Pillow、numpy）。'
+        Write-Log ('       修法：cd "' + $Root + '"; py -3 -m venv .venv; .\.venv\Scripts\python.exe -m pip install pillow numpy')
         return $false
     }
-    $proc = Start-Background $py.Source 'server.py' $Root 'workbench'
+    $pyArgs = (@($py.pre) + @('server.py') | Where-Object { $_ }) -join ' '
+    Write-Log ('[python] ' + $py.exe + ' ' + $pyArgs)
+    $proc = Start-Background $py.exe $pyArgs $Root 'workbench'
     Write-Log ('已拉起工作台服务（PID ' + $proc.Id + '）')
     if (-not (Wait-Port 8765 25 '工作台服务')) {
         Write-Log '[错误] 工作台服务启动失败，见 logs\workbench.err.log'
