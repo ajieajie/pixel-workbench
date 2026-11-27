@@ -1,5 +1,8 @@
 # 像素素材工作台 · Pixel Workbench
 
+> 作者：锦鲤阿杰（[@ajieajie](https://github.com/ajieajie)）｜一个爱用国产 AI 做游戏的博主
+> 仓库：https://github.com/ajieajie/pixel-workbench
+
 一个跑在本地的小工作台：**生成 → 后处理 → 拼精灵表 → 入库**，全流程可控、零成本、素材可商用。
 
 - 前端：`像素工作台.html`（单文件，原生 JS，无构建）
@@ -24,7 +27,7 @@ copy config.example.json config.json   # 按自己的 ComfyUI / 模型 / Token �
 
 `config.json` 已在 `.gitignore` 里，存了 Token 也不会被提交。
 
-**许可**：本项目代码可自由取用（建议标注来源）。`palettes.json` / `presets.json` 由 pixelmon 的数据重建，调色板原始出处为各开源调色板集合，遵循其原许可；`vendor/pixelmon` 为 MIT。内置素材仅作示例，商用请自行确认。
+**许可**：本项目代码采用 [MIT](LICENSE)。`palettes.json` / `presets.json` 由 pixelmon 的数据重建，调色板原始出处为各开源调色板集合，遵循其原许可；`vendor/pixelmon` 为 MIT。内置素材仅作示例，商用请自行确认。
 
 ---
 
