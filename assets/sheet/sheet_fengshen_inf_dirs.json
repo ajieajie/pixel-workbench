@@ -1,0 +1,62 @@
+{
+  "meta": {
+    "size": {
+      "w": 512,
+      "h": 128
+    },
+    "cell": {
+      "w": 128,
+      "h": 128
+    },
+    "cols": 4,
+    "rows": 1,
+    "padding": 0,
+    "count": 4
+  },
+  "frames": [
+    {
+      "index": 0,
+      "x": 0,
+      "y": 0,
+      "w": 128,
+      "h": 128,
+      "row": 0,
+      "col": 0
+    },
+    {
+      "index": 1,
+      "x": 128,
+      "y": 0,
+      "w": 128,
+      "h": 128,
+      "row": 0,
+      "col": 1
+    },
+    {
+      "index": 2,
+      "x": 256,
+      "y": 0,
+      "w": 128,
+      "h": 128,
+      "row": 0,
+      "col": 2
+    },
+    {
+      "index": 3,
+      "x": 384,
+      "y": 0,
+      "w": 128,
+      "h": 128,
+      "row": 0,
+      "col": 3
+    }
+  ],
+  "directions": {
+    "down": 0,
+    "left": 1,
+    "up": 2,
+    "right": 3
+  },
+  "subject": "fengshen shang infantry",
+  "palette": "endesga32"
+}

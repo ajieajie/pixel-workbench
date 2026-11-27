@@ -1,0 +1,62 @@
+{
+  "name": "fengshen_4dir_actions_pixelmon",
+  "cell": [
+    128,
+    128
+  ],
+  "directions": {
+    "down": 0,
+    "left": 1,
+    "up": 2,
+    "right": 3
+  },
+  "sheets": {
+    "turnaround_4x1": {
+      "file": "turnaround_4x1.png",
+      "cols": 4,
+      "rows": 1
+    },
+    "turnaround_2x2": {
+      "file": "turnaround_2x2.png",
+      "cols": 2,
+      "rows": 2
+    },
+    "walk": {
+      "file": "walk_6x4.png",
+      "cols": 6,
+      "rows": 4
+    },
+    "attack": {
+      "file": "attack_6x4.png",
+      "cols": 6,
+      "rows": 4
+    }
+  },
+  "animations": {
+    "walk": {
+      "sheet": "walk",
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "row_directions": [
+        "down",
+        "left",
+        "up",
+        "right"
+      ]
+    },
+    "attack": {
+      "sheet": "attack",
+      "frames": 6,
+      "fps": 10,
+      "loop": false,
+      "row_directions": [
+        "down",
+        "left",
+        "up",
+        "right"
+      ]
+    }
+  },
+  "notes": "left 行由 e 行镜像；四向由 pixelmon 分别重绘，属于同一设计家族而非逐像素一致。"
+}

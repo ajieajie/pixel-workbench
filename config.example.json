@@ -1,0 +1,17 @@
+{
+  "comfyui_url": "http://127.0.0.1:8188",
+  "pixellab_token": "",
+  "comfy_ckpt": "SSD-1B.safetensors",
+  "comfy_lora": "pixel_art_xl.safetensors",
+  "comfy_lora_strength": 0.85,
+  "comfy_steps": 28,
+  "comfy_cfg": 7.0,
+  "comfy_width": 768,
+  "comfy_height": 768,
+  "pollinations_model": "flux",
+  "comfyui_dir": "",
+  "comfy_output_dir": "",
+  "comfy_temp_dir": "",
+  "api_pool_path": "",
+  "pixel_api_script": ""
+}

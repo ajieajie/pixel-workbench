@@ -1,0 +1,1221 @@
+"""
+像素素材工作台 · 本地服务
+启动：python server.py  （然后浏览器打开 http://127.0.0.1:8765）
+
+提供：
+  · ComfyUI / PixelLab / Pollinations 三条生成通道
+  · 后处理流水线（去背 / 裁剪 / 量化 / 抖动 / 去杂点 / 描边 / 放大）
+  · 精灵表拼接 + atlas 导出
+  · 本地素材库扫描
+"""
+from __future__ import annotations
+
+import base64
+import io
+import json
+import mimetypes
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
+
+import numpy as np
+from PIL import Image
+
+import pipeline
+import sprite_anim
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+ASSET_DIR = os.path.join(BASE, "assets")
+for sub in ("gen", "out", "sheet", "refs"):
+    os.makedirs(os.path.join(ASSET_DIR, sub), exist_ok=True)
+
+CONFIG_PATH = os.path.join(BASE, "config.json")
+HTML_NAME = "像素工作台.html"
+PORT = 8765
+
+DEFAULT_CONFIG = {
+    "comfyui_url": "http://127.0.0.1:8188",
+    "pixellab_token": "",
+    "comfy_ckpt": "SSD-1B.safetensors",
+    "comfy_lora": "pixel_art_xl.safetensors",
+    "comfy_lora_strength": 0.85,
+    "comfy_steps": 28,
+    "comfy_cfg": 7.0,
+    "comfy_width": 768,
+    "comfy_height": 768,
+    "pollinations_model": "flux",
+}
+
+
+# ------------------------------------------------------------------ 配置
+def load_config():
+    cfg = dict(DEFAULT_CONFIG)
+    if os.path.exists(CONFIG_PATH):
+        try:
+            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                cfg.update(json.load(f))
+        except Exception:
+            pass
+    # 环境变量优先
+    if os.environ.get("PIXELLAB_TOKEN"):
+        cfg["pixellab_token"] = os.environ["PIXELLAB_TOKEN"]
+    return cfg
+
+
+def save_config(patch):
+    cfg = load_config()
+    cfg.update(patch or {})
+    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+    return cfg
+
+
+# ------------------------------------------------------------------ 任务队列
+JOBS = {}
+JOBS_LOCK = threading.Lock()
+
+
+def new_job(kind, total=1):
+    jid = uuid.uuid4().hex[:12]
+    with JOBS_LOCK:
+        JOBS[jid] = {"id": jid, "kind": kind, "state": "running", "total": total,
+                     "done": 0, "images": [], "failures": [], "error": None, "msg": "排队中",
+                     "cancel": False, "prompt_id": None, "t0": time.time()}
+    return jid
+
+
+def job_update(jid, **kw):
+    with JOBS_LOCK:
+        if jid in JOBS:
+            JOBS[jid].update(kw)
+
+
+def job_get(jid):
+    with JOBS_LOCK:
+        j = JOBS.get(jid)
+        return dict(j) if j else None
+
+
+def job_cancelled(jid):
+    with JOBS_LOCK:
+        return bool(jid in JOBS and JOBS[jid].get("cancel"))
+
+
+def cancel_job(jid):
+    """标记取消；若是 ComfyUI 任务，同时中断采样并清除待执行队列项。"""
+    j = job_get(jid)
+    if not j:
+        raise ValueError("任务不存在或服务已重启")
+    if j.get("state") not in ("running", "cancelling"):
+        return j
+    job_update(jid, cancel=True, state="cancelling", msg="正在取消…")
+    if j.get("kind") == "generate":
+        try:
+            host = load_config()["comfyui_url"].rstrip("/")
+            if j.get("prompt_id"):
+                http_json(host + "/interrupt", payload={}, timeout=4)
+                http_json(host + "/queue", payload={"delete": [j["prompt_id"]]}, timeout=4)
+        except Exception:
+            # 本地取消标记仍然有效；ComfyUI 已结束时无需强制报错。
+            pass
+    return job_get(jid)
+
+
+# ------------------------------------------------------------------ 工具
+def safe_path(rel):
+    """把相对路径限制在 ASSET_DIR 内。兼容 'assets/gen/x.png' 与 'gen/x.png' 两种写法。"""
+    rel = (rel or "").replace("\\", "/").lstrip("/")
+    if rel.startswith("assets/"):
+        rel = rel[len("assets/"):]
+    p = os.path.normpath(os.path.join(ASSET_DIR, rel))
+    try:
+        if os.path.commonpath([os.path.normcase(p), os.path.normcase(os.path.normpath(ASSET_DIR))]) != os.path.normcase(os.path.normpath(ASSET_DIR)):
+            raise ValueError("路径越界")
+    except ValueError:
+        raise ValueError("路径越界")
+    return p
+
+
+def rel_url(p):
+    return "/" + os.path.relpath(p, BASE).replace("\\", "/")
+
+
+def load_any(src):
+    """src 支持：assets 相对路径 / 绝对路径 / data:base64。"""
+    if not src:
+        raise ValueError("缺少图片")
+    if src.startswith("data:"):
+        b64 = src.split(",", 1)[1]
+        return pipeline.open_image(base64.b64decode(b64))
+    if os.path.isabs(src):
+        return pipeline.open_image(src)
+    return pipeline.open_image(safe_path(src))
+
+
+def save_png(im, sub="out", name=None):
+    sub_dir = os.path.join(ASSET_DIR, sub)
+    os.makedirs(sub_dir, exist_ok=True)
+    if not name:
+        name = time.strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:4]
+    if not name.lower().endswith(".png"):
+        name += ".png"
+    path = os.path.join(sub_dir, name)
+    im.save(path, format="PNG", optimize=True)
+    return path
+
+
+def http_json(url, payload=None, headers=None, timeout=60, method=None):
+    data = json.dumps(payload).encode() if payload is not None else None
+    h = {"Content-Type": "application/json"}
+    if headers:
+        h.update(headers)
+    req = urllib.request.Request(url, data=data, headers=h, method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8", "ignore"))
+
+
+PL_CACHE = {"at": 0, "msg": "已配置 Token", "quota": None, "loading": False}
+
+
+def pixellab_balance(token):
+    """后台线程刷新额度，绝不阻塞 /api/status（上游偶发要 5 秒以上）。"""
+    now = time.time()
+    if now - PL_CACHE["at"] >= 120 and not PL_CACHE["loading"]:
+        PL_CACHE["loading"] = True
+
+        def work():
+            msg, quota = "已配置 Token", None
+            try:
+                raw = http_bytes("https://api.pixellab.ai/v2/balance",
+                                 headers={"Authorization": "Bearer " + token}, timeout=8)
+                d = json.loads(raw.decode("utf-8", "ignore"))
+                sub = d.get("subscription") or {}
+                if sub.get("total"):
+                    quota = {"left": sub.get("generations"), "total": sub.get("total"),
+                             "status": sub.get("status")}
+                    msg = "剩余 %s/%s 次" % (int(sub.get("generations") or 0), int(sub.get("total")))
+                cr = d.get("credits") or {}
+                if cr.get("usd"):
+                    msg += "（$%.2f）" % float(cr["usd"])
+            except Exception as e:
+                msg = "已配置 Token（额度查询失败：%s）" % type(e).__name__
+            PL_CACHE.update({"at": time.time(), "msg": msg, "quota": quota, "loading": False})
+
+        threading.Thread(target=work, daemon=True).start()
+    return PL_CACHE["msg"], PL_CACHE["quota"]
+
+
+def http_bytes(url, payload=None, headers=None, timeout=180):
+    data = json.dumps(payload).encode() if payload is not None else None
+    h = dict(headers or {})
+    if data is not None and not any(k.lower() == "content-type" for k in h):
+        h["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=h)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        detail = ""
+        try:
+            detail = e.read().decode("utf-8", "ignore").strip()[:400]
+        except Exception:
+            pass
+        raise RuntimeError("HTTP %s %s%s" % (e.code, e.reason, ("：" + detail) if detail else "")) from None
+
+
+# ------------------------------------------------------------------ ComfyUI
+COMFY_WF_STYLE = {
+    "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "{ckpt}"}},
+    "2": {"class_type": "LoraLoader", "inputs": {
+        "model": ["1", 0], "clip": ["1", 1], "lora_name": "{lora}",
+        "strength_model": "{ls}", "strength_clip": "{ls}"}},
+}
+
+NEG_DEFAULT = ("blurry, realistic, photo, 3d render, watermark, text, lowres, "
+               "scenery, background, ground, rocks, sky, multiple characters")
+
+
+def build_comfy_workflow(prompt, negative, width, height, seed, steps, cfg,
+                         ckpt, lora, lora_strength, filename_prefix="wb"):
+    wf = {
+        "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
+        "3": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["1", 1]}},
+        "4": {"class_type": "CLIPTextEncode", "inputs": {"text": negative or NEG_DEFAULT, "clip": ["1", 1]}},
+        "5": {"class_type": "EmptyLatentImage", "inputs": {"width": int(width), "height": int(height), "batch_size": 1}},
+        "6": {"class_type": "KSampler", "inputs": {
+            "model": ["1", 0], "seed": int(seed), "steps": int(steps), "cfg": float(cfg),
+            "sampler_name": "euler", "scheduler": "normal",
+            "positive": ["3", 0], "negative": ["4", 0],
+            "latent_image": ["5", 0], "denoise": 1.0}},
+        "7": {"class_type": "VAEDecode", "inputs": {"samples": ["6", 0], "vae": ["1", 2]}},
+        "8": {"class_type": "SaveImage", "inputs": {"images": ["7", 0], "filename_prefix": filename_prefix}},
+    }
+    if lora and lora not in ("", "none"):
+        wf["2"] = {"class_type": "LoraLoader", "inputs": {
+            "model": ["1", 0], "clip": ["1", 1], "lora_name": lora,
+            "strength_model": float(lora_strength), "strength_clip": float(lora_strength)}}
+        wf["3"]["inputs"]["clip"] = ["2", 1]
+        wf["4"]["inputs"]["clip"] = ["2", 1]
+        wf["6"]["inputs"]["model"] = ["2", 0]
+    return wf
+
+
+def comfy_generate(prompt, negative, width, height, seed, steps, cfg, ckpt, lora, ls, jid=None):
+    cfgroot = load_config()
+    host = cfgroot["comfyui_url"].rstrip("/")
+    wf = build_comfy_workflow(prompt, negative, width, height, seed, steps, cfg, ckpt, lora, ls)
+    with JOBS_LOCK:
+        client_id = JOBS.get(jid, {}).get("client", uuid.uuid4().hex[:8]) if jid else uuid.uuid4().hex[:8]
+    r = http_json(host + "/prompt", {"prompt": wf, "client_id": client_id}, timeout=30)
+    pid = r["prompt_id"]
+    if jid:
+        job_update(jid, prompt_id=pid, msg="已提交 ComfyUI，等待采样…")
+
+    t0 = time.time()
+    while time.time() - t0 < 300:
+        if jid and job_cancelled(jid):
+            raise InterruptedError("用户已取消生成")
+        time.sleep(1.5)
+        try:
+            h = http_json(host + "/history/" + pid, timeout=20)
+        except Exception:
+            continue
+        if pid in h:
+            outs = h[pid].get("outputs", {})
+            imgs = [i for n in outs.values() for i in n.get("images", [])]
+            if not imgs:
+                if jid and job_cancelled(jid):
+                    raise InterruptedError("用户已取消生成")
+                raise RuntimeError("生成结果为空")
+            first = imgs[0]
+            q = urllib.parse.urlencode({"filename": first["filename"],
+                                        "subfolder": first.get("subfolder", ""),
+                                        "type": first.get("type", "output")})
+            raw = http_bytes(host + "/view?" + q, timeout=60)
+            im = pipeline.open_image(raw)
+            p = save_png(im, "gen", "gen_" + time.strftime("%H%M%S") + "_" + uuid.uuid4().hex[:4])
+            return p
+        if jid:
+            queue = None
+            try:
+                queue = http_json(host + "/queue", timeout=10)
+            except Exception:
+                pass
+            if queue:
+                running = len(queue.get("queue_running", []))
+                job_update(jid, msg="ComfyUI 生成中（队列 %d）…" % running)
+    raise TimeoutError("ComfyUI 生成超时")
+
+
+# ------------------------------------------------------------------ PixelLab
+def pixellab_generate(prompt, width, height, no_bg, token):
+    if not token:
+        raise RuntimeError("未配置 PixelLab API Token（在设置里填写）")
+    payload = {
+        "description": prompt,
+        "image_size": {"width": int(width), "height": int(height)},
+        "no_background": bool(no_bg),
+        "detail": "highly detailed",
+    }
+    raw = http_bytes("https://api.pixellab.ai/v2/create-image-pixen",
+                     payload=payload,
+                     headers={"Authorization": "Bearer " + token},
+                     timeout=180)
+    data = json.loads(raw.decode("utf-8", "ignore"))
+    img = data.get("image") or {}
+    if isinstance(img, dict) and img.get("base64"):
+        im = pipeline.open_image(base64.b64decode(img["base64"]))
+        return im
+    if isinstance(img, dict) and img.get("url"):
+        return pipeline.open_image(http_bytes(img["url"], timeout=60))
+    if data.get("images"):
+        b = data["images"][0]
+        if isinstance(b, str):
+            return pipeline.open_image(base64.b64decode(b))
+        if isinstance(b, dict) and b.get("base64"):
+            return pipeline.open_image(base64.b64decode(b["base64"]))
+    raise RuntimeError("PixelLab 返回格式未识别: " + json.dumps(data)[:300])
+
+
+# ------------------------------------------------------------------ Pollinations
+def pollinations_generate(prompt, width, height, seed, model="flux"):
+    q = urllib.parse.quote(prompt)
+    params = {"width": int(width), "height": int(height),
+              "seed": int(seed), "model": model, "nologo": "true"}
+    url = "https://image.pollinations.ai/prompt/%s?%s" % (q, urllib.parse.urlencode(params))
+    raw = http_bytes(url, timeout=180)
+    return pipeline.open_image(raw)
+
+
+# ------------------------------------------------------------------ 免费 API 池
+POOL_DEFAULT = ""
+PIXEL_API = ""
+POOL_USABLE = ["spriteai", "pixellab", "meowa", "freeai", "aihorde"]
+
+
+def pixel_api_path():
+    """API 池调用脚本由 config.json 的 pixel_api_script 指定；未配置则功能不可用。"""
+    return load_config().get("pixel_api_script") or PIXEL_API
+
+
+def load_pool():
+    cfgroot = load_config()
+    path = cfgroot.get("api_pool_path") or POOL_DEFAULT
+    if not os.path.exists(path):
+        return {"providers": {}, "usage_order": [], "usage_order_general": [],
+                "fallback_rule": "", "path": path, "exists": False}
+    with open(path, "r", encoding="utf-8") as f:
+        raw = json.load(f)
+    return {"providers": raw.get("providers") or {},
+            "usage_order": raw.get("usage_order") or [],
+            "usage_order_general": raw.get("usage_order_general") or [],
+            "fallback_rule": raw.get("fallback_rule", ""),
+            "path": path, "exists": True}
+
+
+def pool_public():
+    """给前端看的脱敏视图：只回 key 掩码，不回明文。"""
+    pool = load_pool()
+    rows = []
+    for pid, p in pool["providers"].items():
+        key = p.get("key") or ""
+        rows.append({
+            "id": pid,
+            "usable": pid in POOL_USABLE,
+            "key_mask": (key[:6] + "…" + key[-4:]) if len(key) > 12 else ("已配置" if key else "免 key"),
+            "base": p.get("base", ""),
+            "kind": p.get("kind", ""),
+            "status": p.get("status", ""),
+            "notes": p.get("notes", ""),
+            "docs": p.get("docs", ""),
+        })
+    return {"ok": True, "exists": pool["exists"], "path": pool["path"],
+            "providers": rows, "usage_order": pool["usage_order"],
+            "usage_order_general": pool["usage_order_general"],
+            "chain": pool_chain("auto"),
+            "fallback_rule": pool["fallback_rule"]}
+
+
+def pool_chain(provider):
+    pool = load_pool()
+    provs = pool["providers"]
+    order = (pool["usage_order"] or []) + (pool["usage_order_general"] or [])
+    chain = [p for p in order if p in POOL_USABLE and (provs.get(p, {}).get("status") != "excluded")]
+    if provider and provider != "auto":
+        chain = [provider]
+    seen, out = set(), []
+    for p in chain + ["freeai", "aihorde"]:
+        if p not in seen:
+            seen.add(p)
+            out.append(p)
+    return out
+
+
+def pool_generate(prompt, size, provider="auto", jid=None):
+    """按降级链调用 pixel_api.py（复用它的密钥/异步/用量记录），返回 (im, provider)。"""
+    api = pixel_api_path()
+    if not api:
+        raise RuntimeError("未配置 API 池脚本：请在 config.json 设置 pixel_api_script")
+    if not os.path.exists(api):
+        raise RuntimeError("找不到 %s" % api)
+    errs = []
+    for p in pool_chain(provider):
+        if job_cancelled(jid):
+            raise InterruptedError("用户已取消生成")
+        job_update(jid, msg="API 池：尝试 %s…" % p)
+        stamp = time.strftime("%H%M%S")
+        outdir = os.path.join(BASE, "assets", "gen", "pool_%s_%s_%s" % (p, stamp, uuid.uuid4().hex[:4]))
+        os.makedirs(outdir, exist_ok=True)
+        cmd = [sys.executable, api, "-p", p, "-t", prompt,
+               "--size", str(int(size)), "--out", outdir]
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=300)
+        except subprocess.TimeoutExpired:
+            errs.append("%s: 超时 300s" % p)
+            continue
+        if proc.returncode != 0:
+            tail = (proc.stdout or "")[-180:] + (proc.stderr or "")[-180:]
+            errs.append("%s: %s" % (p, tail.strip().replace("\n", " ")[:260]))
+            continue
+        pngs = []
+        for root, _, files in os.walk(outdir):
+            for fn in files:
+                if fn.lower().endswith(".png"):
+                    fp = os.path.join(root, fn)
+                    pngs.append((os.path.getmtime(fp), fp))
+        if not pngs:
+            errs.append("%s: 没有产出 PNG（%s）" % (p, (proc.stdout or "")[-160:].strip()))
+            continue
+        pngs.sort()
+        im = pipeline.open_image(pngs[-1][1])
+        return im, p
+    raise RuntimeError("API 池全部失败：" + ("；".join(errs) if errs else "无可用通道"))
+
+
+# ------------------------------------------------------------ pixelmon CLI 通道
+PX_DIR = os.path.join(BASE, "vendor", "pixelmon")
+PX_SCRIPT = os.path.join(PX_DIR, "pixelmon.py")
+_PX_PALETTES = None
+
+
+def _norm(name):
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
+def pixelmon_palettes():
+    """解析 pixelmon --list-palettes，缓存 {规范化名: CLI 里的显示名}。"""
+    global _PX_PALETTES
+    if _PX_PALETTES is not None:
+        return _PX_PALETTES
+    _PX_PALETTES = {}
+    try:
+        out = subprocess.run([sys.executable, PX_SCRIPT, "--list-palettes"],
+                             cwd=PX_DIR, capture_output=True, text=True,
+                             timeout=45, encoding="utf-8", errors="replace").stdout
+        for line in out.splitlines():
+            if not line.startswith("  ") or not line.strip():
+                continue
+            name = line.strip().split("  ")[0].strip()
+            if name and name != "none":
+                _PX_PALETTES[_norm(name)] = name
+    except Exception:
+        traceback.print_exc()
+    return _PX_PALETTES
+
+
+def pixelmon_generate(prompt, size, palette_key, seed, steps, ckpt, lora, jid, style=None):
+    """调用 vendor\\pixelmon\\pixelmon.py，返回出图 Image。"""
+    from PIL import Image
+    pal = pixelmon_palettes()
+    cli_palette = "none"
+    for cand in (palette_key, _norm(palette_key or "")):
+        if cand and _norm(cand) in pal:
+            cli_palette = pal[_norm(cand)]
+            break
+    tmp = os.path.join(ASSET_DIR, "gen", "_px_tmp")
+    if os.path.isdir(tmp):
+        shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp, exist_ok=True)
+    cmd = [sys.executable, PX_SCRIPT, prompt,
+           "--server", str(load_config().get("comfyui_url", "127.0.0.1:8188")).replace("http://", "").replace("https://", ""),
+           "--base", ckpt or "SSD-1B.safetensors",
+           "--lora", lora or "pixel_art_xl.safetensors",
+           "--palette", cli_palette,
+           "--size", "128",
+           "--out", str(int(size)),
+           "--steps", str(max(8, min(40, int(steps)))),
+           "--seed", str(int(seed)),
+           "--output-to", tmp,
+           "--no-open"]
+    if style:
+        cmd += ["--style", style]
+    job_update(jid, msg="pixelmon 渲染中（本机约 50 秒）…")
+    proc = subprocess.run(cmd, cwd=PX_DIR, capture_output=True, text=True,
+                          timeout=420, encoding="utf-8", errors="replace")
+    pngs = []
+    for root, _, files in os.walk(tmp):
+        for fn in files:
+            if fn.lower().endswith(".png"):
+                pngs.append(os.path.join(root, fn))
+    if not pngs:
+        tail = ((proc.stdout or "") + "\n" + (proc.stderr or ""))[-400:]
+        raise RuntimeError("pixelmon 没有产出图片：" + tail.strip().replace("\n", " ")[:320])
+    im = pipeline.open_image(max(pngs, key=os.path.getmtime))
+    # pixelmon 默认铺一层纯色底（透明底要走它自己的 --transparent，需要额外模型），这里按四角颜色抠掉
+    if im.mode != "RGBA" or im.getchannel("A").getextrema()[0] == 255:
+        im = pipeline.remove_background(im, tol=24, mode="corners", local_tol=6, max_dist=90)
+        # flood fill 进不去的夹角缝隙再按底色补一刀
+        bg = np.array(im.getpixel((0, 0))[:3], dtype=np.int16)
+        rgb = np.array(im.convert("RGB"), dtype=np.int16)
+        a = np.array(im.getchannel("A"))
+        a[np.abs(rgb - bg).sum(axis=2) < 14] = 0
+        out = im.copy()
+        out.putalpha(Image.fromarray(a))
+        im = pipeline.binarize_alpha(out, 128)
+    return im
+
+
+def pixelmon_public():
+    pal = pixelmon_palettes()
+    return {"ok": os.path.exists(PX_SCRIPT), "palettes": [{"id": k, "name": v} for k, v in sorted(pal.items())]}
+
+
+def run_sprite_anim(jid, req):
+    """pixelmon 原生四向 + 动作帧：一条长任务，完成后自动拼图集/打包。"""
+    proc = None
+    try:
+        prompt = (req.get("prompt") or "").strip()
+        ref = (req.get("px_ref") or "").strip()
+        if ref and not os.path.isabs(ref):
+            ref = os.path.join(BASE, ref)
+        if ref and not os.path.isfile(ref):
+            raise ValueError("参考精灵不存在：" + ref)
+        if not prompt and not ref:
+            raise ValueError("提示词为空（或给一张参考精灵）")
+        if not prompt:
+            prompt = "pixel art character, game sprite"
+        moves = [m.strip() for m in (req.get("px_moves") or "walk,attack").split(",") if m.strip()]
+        bad = [m for m in moves if m not in ("walk", "run", "idle", "attack", "hurt", "death", "jump")]
+        if bad:
+            raise ValueError("不支持的动作：" + ", ".join(bad))
+        moves = moves[:2] or ["walk", "attack"]
+        size = max(32, min(128, int(req.get("px_size") or 128)))
+        seed = int(req.get("seed", -1))
+        if seed < 0:
+            seed = np.random.randint(0, 2 ** 31 - 1)
+        pal = pixelmon_palettes()
+        cli_palette = "none"
+        for cand in (req.get("px_palette") or "endesga32", _norm(req.get("px_palette") or "endesga32")):
+            if cand and _norm(cand) in pal:
+                cli_palette = pal[_norm(cand)]
+                break
+        name = "anim_" + time.strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:4]
+        workdir = os.path.join(ASSET_DIR, "sheet", name)
+        os.makedirs(workdir, exist_ok=True)
+        cfgroot = load_config()
+        cmd = [sys.executable, PX_SCRIPT, prompt,
+               "--moves", ",".join(moves), "--directions", "4", "--view", "topdown",
+               "--size", str(size), "--seed", str(seed),
+               "--server", str(cfgroot.get("comfyui_url", "127.0.0.1:8188")).replace("http://", "").replace("https://", ""),
+               "--base", req.get("ckpt") or "SSD-1B.safetensors",
+               "--lora", req.get("lora") or "pixel_art_xl.safetensors",
+               "--palette", cli_palette,
+               "--control-model", "controlnet-openpose-sdxl.safetensors",
+               "--steps", str(max(8, min(30, int(req.get("steps") or 18)))),
+               "--cell-strength", str(float(req.get("px_cell_strength") or 0.35)),
+               "--fill", str(float(req.get("px_fill") or 0.8)),
+               "--no-open", "--create-dirs", "--output-to", workdir]
+        if ref:
+            cmd += ["--sprite-ref", ref]
+        if req.get("px_style"):
+            cmd += ["--style", req["px_style"]]
+
+        total = 4 + 4 * sum(6 if m != "idle" and m != "run" else 6 for m in moves)
+        job_update(jid, total=total, msg="pixelmon 四向动画排队中…（预计 20–40 分钟）")
+        log_path = os.path.join(workdir, "_pixelmon.log")
+        with open(log_path, "w", encoding="utf-8") as logf:
+            logf.write(" ".join(cmd) + "\n\n")
+            logf.flush()
+            proc = subprocess.Popen(cmd, cwd=PX_DIR, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, encoding="utf-8", errors="replace", bufsize=1)
+            done = 0
+            last = time.time()
+            for line in proc.stdout:
+                logf.write(line)
+                logf.flush()
+                s = line.strip()
+                if s:
+                    if "frame " in s and "·" in s:
+                        done += 1
+                    job_update(jid, done=min(done, total), msg=s[:120])
+                if job_cancelled(jid):
+                    proc.terminate()
+                    raise InterruptedError("用户已取消四向动画")
+                if time.time() - last > 3600:
+                    proc.terminate()
+                    raise RuntimeError("四向动画超时（>60 分钟）")
+            rc = proc.wait(timeout=60)
+        if job_cancelled(jid):
+            raise InterruptedError("用户已取消四向动画")
+        if rc != 0:
+            tail = ""
+            try:
+                with open(log_path, encoding="utf-8", errors="replace") as fh:
+                    tail = fh.read()[-500:]
+            except Exception:
+                pass
+            raise RuntimeError("pixelmon 退出码 %s：%s" % (rc, tail.strip().replace("\n", " ")[:400]))
+        job_update(jid, msg="拼接图集 / 生成 atlas / 打包…")
+        pack = sprite_anim.assemble(workdir, size, moves, name=name)
+        images = []
+        for p, role in [(pack["board"], "总览"), (pack["turnaround"], "四向")] + \
+                       [(v, k) for k, v in pack["sheets"].items()]:
+            im = pipeline.open_image(p)
+            images.append({"path": os.path.relpath(p, BASE).replace("\\", "/"), "url": rel_url(p),
+                           "w": im.width, "h": im.height, "seed": seed, "role": role})
+        job_update(jid, state="done", done=total, images=images,
+                   pack={"zip": os.path.relpath(pack["pack"], BASE).replace("\\", "/"),
+                         "zip_url": rel_url(pack["pack"]),
+                         "atlas": os.path.relpath(pack["atlas"], BASE).replace("\\", "/"),
+                         "atlas_url": rel_url(pack["atlas"]),
+                         "dir": os.path.relpath(workdir, BASE).replace("\\", "/")},
+                   msg="四向动画完成：%d 个动作 × 4 向" % len(moves))
+    except InterruptedError as e:
+        if proc and proc.poll() is None:
+            proc.terminate()
+        job_update(jid, state="cancelled", msg=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        if proc and proc.poll() is None:
+            proc.terminate()
+        job_update(jid, state="error", error=str(e), msg=str(e))
+
+
+# ------------------------------------------------------------------ 生成调度
+def run_generation(jid, req):
+    try:
+        backend = req.get("backend", "comfyui")
+        prompt = req.get("prompt", "").strip()
+        if not prompt and backend != "code":
+            raise ValueError("提示词为空")
+        negative = req.get("negative", "")
+        count = max(1, min(16, int(req.get("count", 1))))
+        seed0 = int(req.get("seed", -1))
+        if seed0 < 0:
+            seed0 = np.random.randint(0, 2 ** 31 - 1)
+        width = int(req.get("width", 512))
+        height = int(req.get("height", 512))
+        job_update(jid, total=count)
+
+        cfgroot = load_config()
+        results, failures = [], []
+        for i in range(count):
+            if job_cancelled(jid):
+                raise InterruptedError("用户已取消生成")
+            seed = seed0 + i
+            job_update(jid, msg="生成第 %d/%d 张…" % (i + 1, count))
+            try:
+                if backend == "comfyui":
+                    p = comfy_generate(prompt, negative, width, height, seed,
+                                       req.get("steps") or cfgroot["comfy_steps"],
+                                       req.get("cfg") or cfgroot["comfy_cfg"],
+                                       req.get("ckpt") or cfgroot["comfy_ckpt"],
+                                       req.get("lora", cfgroot["comfy_lora"]),
+                                       req.get("lora_strength", cfgroot["comfy_lora_strength"]),
+                                       jid)
+                    im = pipeline.open_image(p)
+                elif backend == "pixellab":
+                    im = pixellab_generate(prompt, width, height,
+                                           req.get("no_bg", True), cfgroot["pixellab_token"])
+                    p = save_png(im, "gen", "pl_" + time.strftime("%H%M%S") + "_" + uuid.uuid4().hex[:4])
+                elif backend == "pollinations":
+                    im = pollinations_generate(prompt, width, height, seed,
+                                               cfgroot.get("pollinations_model", "flux"))
+                    p = save_png(im, "gen", "poll_" + time.strftime("%H%M%S") + "_" + uuid.uuid4().hex[:4])
+                elif backend == "pool":
+                    im, used = pool_generate(prompt, max(width, height),
+                                             req.get("provider") or "auto", jid)
+                    p = save_png(im, "gen", "pool_" + time.strftime("%H%M%S") + "_" + uuid.uuid4().hex[:4])
+                    job_update(jid, msg="API 池 %s 出图" % used)
+                elif backend == "code":
+                    import gen_code
+                    im, used = gen_code.generate(
+                        req.get("code_kind") or "slime",
+                        int(req.get("code_size") or 64),
+                        req.get("code_palette") or "endesga32",
+                        seed,
+                        outline=bool(req.get("code_outline", True)))
+                    p = save_png(im, "gen", "code_" + time.strftime("%H%M%S") + "_" + uuid.uuid4().hex[:4])
+                    job_update(jid, msg="程序化绘制 " + used)
+                elif backend == "pixelmon":
+                    im = pixelmon_generate(prompt, int(req.get("px_size") or 64),
+                                           req.get("px_palette") or "endesga32", seed,
+                                           req.get("steps") or cfgroot["comfy_steps"],
+                                           req.get("ckpt") or "SSD-1B.safetensors",
+                                           req.get("lora") or "pixel_art_xl.safetensors", jid,
+                                           req.get("px_style"))
+                    p = save_png(im, "gen", "px_" + time.strftime("%H%M%S") + "_" + uuid.uuid4().hex[:4])
+                else:
+                    raise ValueError("未知后端: " + backend)
+
+                if job_cancelled(jid):
+                    raise InterruptedError("用户已取消生成")
+                item = {"path": os.path.relpath(p, BASE).replace("\\", "/"),
+                        "url": rel_url(p), "seed": seed,
+                        "w": im.width, "h": im.height}
+
+                if req.get("auto_process"):
+                    try:
+                        cfg = req.get("process_cfg") or {}
+                        cfg.setdefault("size", req.get("target_size", 64))
+                        out = pipeline.process(im, cfg)
+                        op = save_png(out, "out", "proc_" + os.path.basename(p))
+                        item["processed"] = {
+                            "path": os.path.relpath(op, BASE).replace("\\", "/"),
+                            "url": rel_url(op), "w": out.width, "h": out.height,
+                            "colors": pipeline.color_count(out)}
+                    except Exception as e:
+                        item["process_error"] = str(e)
+                results.append(item)
+            except InterruptedError:
+                raise
+            except Exception as e:
+                traceback.print_exc()
+                failures.append({"index": i, "seed": seed, "error": str(e)})
+            job_update(jid, done=i + 1, images=results, failures=failures)
+
+        if not results:
+            raise RuntimeError("全部生成失败：" + (failures[0]["error"] if failures else "未知错误"))
+        msg = "完成，共 %d 张" % len(results)
+        if failures:
+            msg += "，%d 张失败" % len(failures)
+        job_update(jid, state="done", msg=msg, images=results, failures=failures)
+    except InterruptedError as e:
+        job_update(jid, state="cancelled", error=None, msg=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        job_update(jid, state="error", error=str(e), msg=str(e))
+
+
+def run_batch_process(jid, req):
+    """按当前后处理参数依次处理多张素材，单张失败不阻断整批。"""
+    results, failures = [], []
+    sources = (req.get("sources") or [])[:64]
+    cfg = req.get("cfg") or {}
+    scale = max(1, min(16, int(req.get("scale", 1))))
+    job_update(jid, total=len(sources), msg="批量处理中…")
+    try:
+        if not sources:
+            raise ValueError("没有选择图片")
+        for i, src in enumerate(sources):
+            if job_cancelled(jid):
+                raise InterruptedError("用户已取消批处理")
+            name = "batch_" + time.strftime("%H%M%S") + "_" + uuid.uuid4().hex[:3]
+            try:
+                im = load_any(src)
+                out = pipeline.process(im, cfg)
+                preview = pipeline.upscale(out, scale) if scale > 1 else out.copy()
+                p1x = save_png(out, "out", name + "_1x")
+                pp = save_png(preview, "out", name + "_x%d" % scale) if scale > 1 else p1x
+                results.append({
+                    "source": src,
+                    "path": os.path.relpath(p1x, BASE).replace("\\", "/"),
+                    "url": rel_url(p1x), "w": out.width, "h": out.height,
+                    "preview": {"path": os.path.relpath(pp, BASE).replace("\\", "/"),
+                                "url": rel_url(pp)},
+                    "colors": pipeline.color_count(out)})
+            except Exception as e:
+                failures.append({"source": src, "error": str(e)})
+            job_update(jid, done=i + 1, images=results, failures=failures,
+                       msg="已处理 %d/%d" % (i + 1, len(sources)))
+        if not results:
+            raise RuntimeError("全部处理失败：" + (failures[0]["error"] if failures else "未知错误"))
+        job_update(jid, state="done", images=results, failures=failures,
+                   msg="批处理完成：%d 成功，%d 失败" % (len(results), len(failures)))
+    except InterruptedError as e:
+        job_update(jid, state="cancelled", error=None, msg=str(e), images=results, failures=failures)
+    except Exception as e:
+        traceback.print_exc()
+        job_update(jid, state="error", error=str(e), msg=str(e), images=results, failures=failures)
+
+
+# ------------------------------------------------------------------ HTTP
+class Handler(BaseHTTPRequestHandler):
+    server_version = "PixelWorkbench/1.1"
+
+    def end_headers(self):
+        # file:// 的来源是 null；只放行本地页面，避免其他网站调用本机工作台接口。
+        origin = self.headers.get("Origin", "")
+        if origin == "null" or re.fullmatch(r"https?://(127\.0\.0\.1|localhost)(:\d+)?", origin):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, fmt, *args):
+        if "/api/" in (args[0] if args else ""):
+            return
+        sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
+
+    # ---------- 响应辅助
+    def send_json(self, obj, code=200):
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_file(self, path):
+        if not os.path.exists(path) or os.path.isdir(path):
+            self.send_error(404)
+            return
+        ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
+        with open(path, "rb") as f:
+            body = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype + ("; charset=utf-8" if ctype.startswith("text/") else ""))
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def read_body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if not n:
+            return {}
+        raw = self.rfile.read(n)
+        try:
+            return json.loads(raw.decode("utf-8"))
+        except Exception:
+            return {}
+
+    # ---------- GET
+    def do_GET(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path = urllib.parse.unquote(parsed.path)
+        qs = urllib.parse.parse_qs(parsed.query)
+
+        try:
+            if path in ("/", "/index.html"):
+                idx = os.path.join(BASE, HTML_NAME)
+                if not os.path.exists(idx):
+                    self.send_json({"error": "缺少 %s" % HTML_NAME}, 404)
+                else:
+                    self.send_file(idx)
+                return
+
+            if path.startswith("/api/"):
+                return self.handle_api_get(path, qs)
+
+            if path.startswith("/assets/"):
+                p = safe_path(path[len("/assets/"):])
+                return self.send_file(p)
+
+            if path == "/favicon.ico":
+                self.send_response(204); self.end_headers(); return
+
+            self.send_error(404)
+        except Exception as e:
+            traceback.print_exc()
+            self.send_json({"ok": False, "error": str(e)}, 500)
+
+    def handle_api_get(self, path, qs):
+        cfg = load_config()
+
+        if path == "/api/status":
+            comfy_ok, comfy_msg = False, ""
+            try:
+                stats = http_json(cfg["comfyui_url"].rstrip("/") + "/system_stats", timeout=4)
+                comfy_ok = True
+                dev = (stats.get("devices") or [{}])[0]
+                comfy_msg = "%s · 空闲 %.1f/%.1f GB" % (
+                    dev.get("name", "GPU"),
+                    dev.get("vram_free", 0) / 1024 ** 3,
+                    dev.get("vram_total", 1) / 1024 ** 3)
+            except Exception as e:
+                comfy_msg = "未连接（%s）" % type(e).__name__
+            if cfg.get("pixellab_token"):
+                pl_msg, pl_quota = pixellab_balance(cfg["pixellab_token"])
+            else:
+                pl_msg, pl_quota = "未配置 Token", None
+            self.send_json({"ok": True,
+                            "comfyui": {"ok": comfy_ok, "msg": comfy_msg, "url": cfg["comfyui_url"]},
+                            "pixellab": {"ok": bool(cfg.get("pixellab_token")),
+                                         "msg": pl_msg, "quota": pl_quota},
+                            "pollinations": {"ok": True, "msg": "免 key（有限流）"}})
+            return
+
+        if path == "/api/config":
+            safe = dict(cfg)
+            if safe.get("pixellab_token"):
+                tok = safe["pixellab_token"]
+                safe["pixellab_token_mask"] = tok[:6] + "…" + tok[-4:] if len(tok) > 12 else "已配置"
+                safe["pixellab_token"] = ""
+            self.send_json({"ok": True, "config": safe})
+            return
+
+        if path == "/api/palettes":
+            self.send_json({"ok": True, "palettes": pipeline.PALETTES})
+            return
+
+        if path == "/api/presets":
+            fp = os.path.join(BASE, "presets.json")
+            items = []
+            if os.path.exists(fp):
+                with open(fp, "r", encoding="utf-8") as f:
+                    items = (json.load(f) or {}).get("items", [])
+            self.send_json({"ok": True, "presets": items})
+            return
+
+        if path == "/api/providers":
+            self.send_json(pool_public())
+            return
+
+        if path == "/api/pixelmon":
+            self.send_json(pixelmon_public())
+            return
+
+        if path == "/api/code/kinds":
+            import gen_code
+            self.send_json({
+                "ok": True,
+                "chars": [{"id": k, "cat": v[0], "name": v[1]} for k, v in gen_code.KINDS.items()],
+                "tiles": [{"id": k, "name": v} for k, v in gen_code.TILE_KINDS.items()],
+            })
+            return
+
+        if path == "/api/models":
+            out = {"checkpoints": [], "loras": [], "ok": False, "msg": ""}
+            try:
+                host = cfg["comfyui_url"].rstrip("/")
+                ci = http_json(host + "/object_info/CheckpointLoaderSimple", timeout=6)
+                out["checkpoints"] = ci["CheckpointLoaderSimple"]["input"]["required"]["ckpt_name"][0]
+                li = http_json(host + "/object_info/LoraLoader", timeout=6)
+                out["loras"] = li["LoraLoader"]["input"]["required"]["lora_name"][0]
+                out["ok"] = True
+            except Exception as e:
+                out["msg"] = str(e)
+            self.send_json(out)
+            return
+
+        if path == "/api/job":
+            jid = (qs.get("id") or [""])[0]
+            j = job_get(jid)
+            if not j:
+                self.send_json({"ok": False, "error": "任务不存在"}, 404)
+            else:
+                self.send_json({"ok": True, "job": j})
+            return
+
+        if path == "/api/assets":
+            sub = (qs.get("dir") or [""])[0]
+            root = safe_path(sub) if sub else ASSET_DIR
+            items = []
+            for dirpath, _, files in os.walk(root):
+                for fn in sorted(files):
+                    if not fn.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")):
+                        continue
+                    fp = os.path.join(dirpath, fn)
+                    try:
+                        with Image.open(fp) as im:
+                            w, h = im.size
+                    except Exception:
+                        w = h = 0
+                    items.append({
+                        "name": fn,
+                        "path": os.path.relpath(fp, BASE).replace("\\", "/"),
+                        "url": rel_url(fp),
+                        "w": w, "h": h,
+                        "size": os.path.getsize(fp),
+                        "mtime": os.path.getmtime(fp),
+                        "group": os.path.relpath(dirpath, ASSET_DIR).replace("\\", "/").split("/")[0],
+                    })
+                    if len(items) >= 800:
+                        break
+            items.sort(key=lambda x: -x["mtime"])
+            self.send_json({"ok": True, "items": items, "root": root})
+            return
+
+        self.send_json({"ok": False, "error": "未知接口"}, 404)
+
+    # ---------- POST
+    def do_POST(self):
+        path = urllib.parse.urlparse(self.path).path
+        try:
+            body = self.read_body()
+
+            if path == "/api/config":
+                cfg = save_config(body or {})
+                self.send_json({"ok": True, "config": {k: v for k, v in cfg.items() if k != "pixellab_token"}})
+                return
+
+            if path == "/api/generate":
+                jid = new_job("generate", int(body.get("count", 1)))
+                threading.Thread(target=run_generation, args=(jid, body), daemon=True).start()
+                self.send_json({"ok": True, "job_id": jid})
+                return
+
+            if path == "/api/sprite_anim":
+                jid = new_job("sprite_anim", 52)
+                threading.Thread(target=run_sprite_anim, args=(jid, body), daemon=True).start()
+                self.send_json({"ok": True, "job_id": jid})
+                return
+
+            if path == "/api/batch_process":
+                jid = new_job("batch", len(body.get("sources") or []))
+                threading.Thread(target=run_batch_process, args=(jid, body), daemon=True).start()
+                self.send_json({"ok": True, "job_id": jid})
+                return
+
+            if path == "/api/cancel":
+                j = cancel_job(body.get("job_id", ""))
+                self.send_json({"ok": True, "job": j})
+                return
+
+            if path == "/api/process":
+                self.api_process(body)
+                return
+
+            if path == "/api/sheet":
+                self.api_sheet(body)
+                return
+
+            if path == "/api/upload":
+                src = body.get("data", "")
+                if not src.startswith("data:"):
+                    raise ValueError("需要 data URL")
+                im = pipeline.open_image(base64.b64decode(src.split(",", 1)[1]))
+                name = body.get("name") or ("up_" + time.strftime("%H%M%S"))
+                p = save_png(im, body.get("dir", "refs"), name)
+                self.send_json({"ok": True, "path": os.path.relpath(p, BASE).replace("\\", "/"),
+                                "url": rel_url(p), "w": im.width, "h": im.height})
+                return
+
+            if path == "/api/save":
+                src = body.get("src")
+                im = load_any(src)
+                if body.get("scale", 1) and int(body["scale"]) > 1:
+                    im = pipeline.upscale(im, int(body["scale"]))
+                p = save_png(im, body.get("dir", "out"), body.get("name"))
+                self.send_json({"ok": True, "path": os.path.relpath(p, BASE).replace("\\", "/"),
+                                "url": rel_url(p)})
+                return
+
+            if path == "/api/delete":
+                p = safe_path(body.get("path", ""))
+                if not os.path.isfile(p):
+                    raise ValueError("文件不存在或不是图片文件")
+                os.remove(p)
+                # 删除精灵表时同步移除同名 atlas，避免留下失效元数据。
+                sidecar = os.path.splitext(p)[0] + ".json"
+                if os.path.dirname(p) == os.path.join(ASSET_DIR, "sheet") and os.path.isfile(sidecar):
+                    os.remove(sidecar)
+                self.send_json({"ok": True})
+                return
+
+            if path == "/api/probe":
+                # 取色：读某张图的指定坐标颜色
+                im = load_any(body.get("src"))
+                x, y = int(body.get("x", 0)), int(body.get("y", 0))
+                rgb = im.convert("RGB").getpixel((min(x, im.width - 1), min(y, im.height - 1)))
+                self.send_json({"ok": True, "rgb": list(rgb)})
+                return
+
+            self.send_json({"ok": False, "error": "未知接口"}, 404)
+        except Exception as e:
+            traceback.print_exc()
+            self.send_json({"ok": False, "error": str(e)}, 500)
+
+    # ---------- 业务
+    def api_process(self, body):
+        im = load_any(body.get("src"))
+        cfg = body.get("cfg") or {}
+        out = pipeline.process(im, cfg)
+        scale = int(body.get("scale", 8) or 8)
+        preview = pipeline.upscale(out, scale) if scale > 1 else out
+
+        if body.get("preview_only"):
+            # 控制预览体积：长边不超过 384
+            while max(preview.width, preview.height) > 384 and preview.width > 1:
+                preview = preview.resize((preview.width // 2 or 1, preview.height // 2 or 1), Image.NEAREST)
+            self.send_json({"ok": True,
+                            "preview_data": pipeline.data_url(preview),
+                            "colors": pipeline.color_count(out),
+                            "w": out.width, "h": out.height})
+            return
+
+        name = body.get("name") or ("proc_" + time.strftime("%H%M%S") + "_" + uuid.uuid4().hex[:3])
+        p1x = save_png(out, body.get("dir", "out"), name + "_1x")
+        pprev = save_png(preview, body.get("dir", "out"), name + "_x%d" % scale) if scale > 1 else p1x
+
+        self.send_json({"ok": True,
+                        "image": {"path": os.path.relpath(p1x, BASE).replace("\\", "/"),
+                                  "url": rel_url(p1x), "w": out.width, "h": out.height},
+                        "preview": {"path": os.path.relpath(pprev, BASE).replace("\\", "/"),
+                                    "url": rel_url(pprev), "w": preview.width, "h": preview.height},
+                        "colors": pipeline.color_count(out),
+                        "mode": out.mode})
+
+    def api_sheet(self, body):
+        frames = []
+        for f in body.get("frames", [])[:64]:
+            frames.append(load_any(f))
+        if not frames:
+            raise ValueError("没有帧")
+        cols = int(body.get("cols") or 0) or None
+        cell = body.get("cell")
+        cell = (int(cell[0]), int(cell[1])) if cell else None
+        pad = int(body.get("pad", 0))
+        sheet, atlas = pipeline.make_sheet(frames, cols=cols, cell=cell, pad=pad)
+
+        # 动画分组（按行）
+        anims = body.get("animations") or []
+        if anims:
+            cols_n = atlas["meta"]["cols"]
+            rows_n = atlas["meta"]["rows"]
+            fps_map = {}
+            for i, a in enumerate(anims):
+                if i < rows_n:
+                    fps_map[i] = a
+            atlas["animations"] = []
+            for row, cfg in fps_map.items():
+                start = row * cols_n
+                n = min(cols_n, len(frames) - start)
+                if n <= 0:
+                    continue
+                atlas["animations"].append({
+                    "name": cfg.get("name", "anim%d" % row),
+                    "fps": float(cfg.get("fps", 8)),
+                    "loop": bool(cfg.get("loop", True)),
+                    "frames": list(range(start, start + n)),
+                })
+
+        scale = int(body.get("scale", 1) or 1)
+        if scale > 1:
+            sheet = pipeline.upscale(sheet, scale)
+
+        name = body.get("name") or ("sheet_" + time.strftime("%H%M%S"))
+        p = save_png(sheet, "sheet", name)
+        if scale > 1:
+            atlas["meta"]["scale"] = scale
+        ap = os.path.join(ASSET_DIR, "sheet", os.path.splitext(os.path.basename(p))[0] + ".json")
+        with open(ap, "w", encoding="utf-8") as f:
+            json.dump(atlas, f, ensure_ascii=False, indent=2)
+
+        self.send_json({"ok": True,
+                        "sheet": {"path": os.path.relpath(p, BASE).replace("\\", "/"),
+                                  "url": rel_url(p), "w": sheet.width, "h": sheet.height},
+                        "atlas": {"path": os.path.relpath(ap, BASE).replace("\\", "/"),
+                                  "url": rel_url(ap)},
+                        "meta": atlas["meta"]})
+
+
+def main():
+    cfg = load_config()
+    port = PORT
+    if len(sys.argv) > 1:
+        try:
+            port = int(sys.argv[1])
+        except ValueError:
+            pass
+    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    url = "http://127.0.0.1:%d/" % port
+    print("=" * 56)
+    print("  像素素材工作台")
+    print("  服务地址: %s" % url)
+    print("  ComfyUI : %s" % cfg["comfyui_url"])
+    print("  素材目录: %s" % ASSET_DIR)
+    print("  关闭窗口或 Ctrl+C 退出")
+    print("=" * 56)
+    if os.environ.get("WB_NO_BROWSER") != "1":
+        threading.Thread(target=lambda: (time.sleep(1.2), webbrowser.open(url)), daemon=True).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\n已退出")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,136 @@
+{
+  "meta": {
+    "size": {
+      "w": 256,
+      "h": 512
+    },
+    "cell": {
+      "w": 128,
+      "h": 128
+    },
+    "cols": 2,
+    "rows": 4,
+    "padding": 0,
+    "count": 8
+  },
+  "frames": [
+    {
+      "index": 0,
+      "x": 0,
+      "y": 0,
+      "w": 128,
+      "h": 128,
+      "row": 0,
+      "col": 0
+    },
+    {
+      "index": 1,
+      "x": 128,
+      "y": 0,
+      "w": 128,
+      "h": 128,
+      "row": 0,
+      "col": 1
+    },
+    {
+      "index": 2,
+      "x": 0,
+      "y": 128,
+      "w": 128,
+      "h": 128,
+      "row": 1,
+      "col": 0
+    },
+    {
+      "index": 3,
+      "x": 128,
+      "y": 128,
+      "w": 128,
+      "h": 128,
+      "row": 1,
+      "col": 1
+    },
+    {
+      "index": 4,
+      "x": 0,
+      "y": 256,
+      "w": 128,
+      "h": 128,
+      "row": 2,
+      "col": 0
+    },
+    {
+      "index": 5,
+      "x": 128,
+      "y": 256,
+      "w": 128,
+      "h": 128,
+      "row": 2,
+      "col": 1
+    },
+    {
+      "index": 6,
+      "x": 0,
+      "y": 384,
+      "w": 128,
+      "h": 128,
+      "row": 3,
+      "col": 0
+    },
+    {
+      "index": 7,
+      "x": 128,
+      "y": 384,
+      "w": 128,
+      "h": 128,
+      "row": 3,
+      "col": 1
+    }
+  ],
+  "directions": {
+    "down": 0,
+    "left": 1,
+    "up": 2,
+    "right": 3
+  },
+  "animations": [
+    {
+      "name": "down_walk",
+      "fps": 4.0,
+      "loop": true,
+      "frames": [
+        0,
+        1
+      ]
+    },
+    {
+      "name": "left_walk",
+      "fps": 4.0,
+      "loop": true,
+      "frames": [
+        2,
+        3
+      ]
+    },
+    {
+      "name": "up_walk",
+      "fps": 4.0,
+      "loop": true,
+      "frames": [
+        4,
+        5
+      ]
+    },
+    {
+      "name": "right_walk",
+      "fps": 4.0,
+      "loop": true,
+      "frames": [
+        6,
+        7
+      ]
+    }
+  ],
+  "subject": "fengshen shang infantry",
+  "palette": "endesga32"
+}

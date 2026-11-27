@@ -1,0 +1,454 @@
+{
+  "_note": "来自 grymmjack/pixelmon 的 presets，已映射到本工作台参数",
+  "items": [
+    {
+      "id": "UF-mon-slime",
+      "name": "史莱姆",
+      "category": "怪物",
+      "prompt": "a green slime monster blob with big eyes",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo",
+        "cute"
+      ]
+    },
+    {
+      "id": "UF-mon-goblin",
+      "name": "哥布林",
+      "category": "怪物",
+      "prompt": "one single green goblin with a dagger, full body, side view, (large, filling the whole frame:1.3)",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2), (tiny, small in frame, distant:1.2)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo",
+        "16bit"
+      ]
+    },
+    {
+      "id": "UF-mon-red-dragon",
+      "name": "红龙",
+      "category": "怪物",
+      "prompt": "a red dragon, wings spread, full body, side view",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2)",
+      "size": 128,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo",
+        "detailed"
+      ]
+    },
+    {
+      "id": "UF-mon-skeleton-warrior",
+      "name": "骷髅兵",
+      "category": "怪物",
+      "prompt": "a skeleton warrior with a rusty sword and shield, full body, side view",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo",
+        "darkest"
+      ]
+    },
+    {
+      "id": "UF-mon-ghost",
+      "name": "幽灵",
+      "category": "怪物",
+      "prompt": "a pale blue floating ghost with glowing eyes, wispy tail",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo"
+      ]
+    },
+    {
+      "id": "UF-mon-vampire-bat",
+      "name": "吸血蝙蝠",
+      "category": "怪物",
+      "prompt": "a dark purple vampire bat with pink wing membranes and red eyes, wings spread, flying",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo"
+      ]
+    },
+    {
+      "id": "UF-mon-mimic",
+      "name": "宝箱怪",
+      "category": "怪物",
+      "prompt": "a treasure chest mimic monster with sharp teeth and a long tongue, mouth open, (large, filling the whole frame:1.3)",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2), (tiny, small in frame, distant:1.2)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo"
+      ]
+    },
+    {
+      "id": "UF-char-knight",
+      "name": "骑士",
+      "category": "角色",
+      "prompt": "an armored knight hero with a sword and blue cape, full body, side view",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo",
+        "16bit"
+      ]
+    },
+    {
+      "id": "UF-char-wizard",
+      "name": "法师",
+      "category": "角色",
+      "prompt": "a wizard in a purple robe and pointed hat holding a glowing staff, full body",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo"
+      ]
+    },
+    {
+      "id": "UF-char-cleric",
+      "name": "牧师",
+      "category": "角色",
+      "prompt": "a cleric in white and gold robes with a mace and holy symbol, full body, (large, filling the whole frame:1.3)",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2), (tiny, small in frame, distant:1.2)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo"
+      ]
+    },
+    {
+      "id": "UF-char-rogue",
+      "name": "盗贼",
+      "category": "角色",
+      "prompt": "a rogue in a dark green hooded cloak and brown leather armor with twin daggers, full body, side view, (large, filling the whole frame:1.3)",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2), (tiny, small in frame, distant:1.2)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo"
+      ]
+    },
+    {
+      "id": "UF-char-villager",
+      "name": "村民",
+      "category": "角色",
+      "prompt": "a friendly villager farmer in simple clothes, full body",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo",
+        "stardew"
+      ]
+    },
+    {
+      "id": "UF-char-topdown-hero-32",
+      "name": "俯视勇者",
+      "category": "角色",
+      "prompt": "a young hero in a green tunic, whole body, top-down view, facing down, (large, filling the whole frame:1.3)",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2), (tiny, small in frame, distant:1.2)",
+      "size": 32,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo",
+        "zelda"
+      ]
+    },
+    {
+      "id": "UF-item-health-potion",
+      "name": "红药水",
+      "category": "道具",
+      "prompt": "a red health potion in a round glass bottle with a cork, (large, filling the whole frame:1.3)",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2), (tiny, small in frame, distant:1.2)",
+      "size": 32,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 0,
+      "styles": [
+        "item",
+        "solo"
+      ]
+    },
+    {
+      "id": "UF-item-iron-sword",
+      "name": "铁剑",
+      "category": "道具",
+      "prompt": "a big iron sword icon with a brown grip and gold crossguard, diagonal, bold thick shapes",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2), (tiny, small in frame, distant:1.2)",
+      "size": 32,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 0,
+      "styles": [
+        "item",
+        "solo"
+      ]
+    },
+    {
+      "id": "UF-item-gold-key",
+      "name": "金钥匙",
+      "category": "道具",
+      "prompt": "a big gold key icon with a round bow, bold thick shapes",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2), (tiny, small in frame, distant:1.2)",
+      "size": 32,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 0,
+      "styles": [
+        "item",
+        "solo"
+      ]
+    },
+    {
+      "id": "UF-item-heart",
+      "name": "红心",
+      "category": "道具",
+      "prompt": "one big red heart icon, simple bold shape, white shine highlight, centered",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2), (tiny, small in frame, distant:1.2)",
+      "size": 32,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 0,
+      "styles": [
+        "item",
+        "8bit"
+      ]
+    },
+    {
+      "id": "UF-item-gem",
+      "name": "宝石",
+      "category": "道具",
+      "prompt": "a sparkling blue cut gemstone",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2)",
+      "size": 32,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "item"
+      ]
+    },
+    {
+      "id": "UF-prop-treasure-chest",
+      "name": "宝箱",
+      "category": "道具",
+      "prompt": "a closed wooden treasure chest with gold trim and a lock, three-quarter view, (large, filling the whole frame:1.3)",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2), (tiny, small in frame, distant:1.2)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo"
+      ]
+    },
+    {
+      "id": "UF-prop-barrel",
+      "name": "木桶",
+      "category": "道具",
+      "prompt": "a wooden barrel with iron hoops",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo"
+      ]
+    },
+    {
+      "id": "UF-prop-wall-torch",
+      "name": "壁挂火把",
+      "category": "道具",
+      "prompt": "a burning torch in an iron wall sconce, bright flame",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo"
+      ]
+    },
+    {
+      "id": "UF-prop-cauldron",
+      "name": "大锅",
+      "category": "道具",
+      "prompt": "a black iron cauldron bubbling with green potion",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (multiple, sprite sheet, collage:1.3), cropped, (background scenery:1.2)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": true,
+      "snap": true,
+      "despeckle": 1,
+      "styles": [
+        "solo"
+      ]
+    },
+    {
+      "id": "UF-tex-grass-ground",
+      "name": "草地",
+      "category": "地形",
+      "prompt": "lush green grass ground seen from above, tufts, tiny flowers",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": false,
+      "snap": true,
+      "despeckle": 0,
+      "styles": [
+        "stardew"
+      ]
+    },
+    {
+      "id": "UF-tex-cobblestone-floor",
+      "name": "鹅卵石",
+      "category": "地形",
+      "prompt": "grey cobblestone floor, rounded stones, dark gaps",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": false,
+      "snap": true,
+      "despeckle": 0,
+      "styles": []
+    },
+    {
+      "id": "UF-tex-red-brick-wall",
+      "name": "红砖墙",
+      "category": "地形",
+      "prompt": "red brick wall, staggered bricks, light mortar",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": false,
+      "snap": true,
+      "despeckle": 0,
+      "styles": []
+    },
+    {
+      "id": "UF-tex-water",
+      "name": "水面",
+      "category": "地形",
+      "prompt": "calm blue water surface seen from above, gentle wave highlights",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": false,
+      "snap": true,
+      "despeckle": 0,
+      "styles": []
+    },
+    {
+      "id": "UF-tex-lava",
+      "name": "岩浆",
+      "category": "地形",
+      "prompt": "glowing molten lava, orange and yellow cracks in black cooling crust",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": false,
+      "snap": true,
+      "despeckle": 0,
+      "styles": []
+    },
+    {
+      "id": "UF-tex-dungeon-stone-wall",
+      "name": "地牢石墙",
+      "category": "地形",
+      "prompt": "rough grey stone dungeon wall, large irregular stone blocks, dark mortar lines",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": false,
+      "snap": true,
+      "despeckle": 0,
+      "styles": []
+    },
+    {
+      "id": "UF-tex-wood-plank-floor",
+      "name": "木地板",
+      "category": "地形",
+      "prompt": "wooden plank floor, warm brown boards, wood grain, nail heads",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3)",
+      "size": 64,
+      "palette": "endesga32",
+      "transparent": false,
+      "snap": true,
+      "despeckle": 0,
+      "styles": []
+    },
+    {
+      "id": "UF-evolve-starter",
+      "name": "进化基底",
+      "category": "风格",
+      "prompt": "a (ruined temple:1.3) in a (jungle clearing:1.1), vines, broken stone columns",
+      "negative": "(3d render, realistic, photograph:1.3), (blurry:1.2), smooth gradient, (antialiased:1.1), jpeg artifacts, (text, watermark, signature:1.3), (user interface, hud, health bar:1.2), border",
+      "size": 320,
+      "palette": "endesga32",
+      "transparent": false,
+      "snap": true,
+      "despeckle": 0,
+      "styles": [
+        "scene"
+      ]
+    }
+  ]
+}

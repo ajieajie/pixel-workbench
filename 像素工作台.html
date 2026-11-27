@@ -1,0 +1,2250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>像素素材工作台 · Pixel Workbench</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Press+Start+2P&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#090c12;--panel:#10141d;--panel2:#151a25;--panel3:#1b2230;
+  --line:#212938;--line2:#2d3748;--txt:#dce4f0;--dim:#8d97a9;--dim2:#5d6779;
+  --acc:#8df0a4;--blue:#63c8ff;--purple:#b79bff;--warn:#ffbd6b;--danger:#ff738a;
+  --mono:ui-monospace,"SF Mono",Consolas,"Courier New",monospace;
+  --pixel:"Press Start 2P",var(--mono);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--txt);font-family:"Noto Sans SC",-apple-system,"Segoe UI",sans-serif;
+  font-size:13px;line-height:1.55;overflow:hidden;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(900px 500px at 12% -10%,rgba(141,240,164,.07),transparent 60%),
+  radial-gradient(700px 400px at 95% 8%,rgba(99,200,255,.06),transparent 60%),
+  linear-gradient(180deg,transparent,rgba(0,0,0,.35))}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#28313f;border-radius:6px}
+::-webkit-scrollbar-thumb:hover{background:#37445a}
+
+.topbar{position:relative;z-index:5;height:54px;display:flex;align-items:center;gap:18px;padding:0 16px;
+  border-bottom:1px solid var(--line);background:linear-gradient(180deg,#121823,#0d111a)}
+.brand{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.brand .mark{width:26px;height:26px;display:grid;place-items:center;background:linear-gradient(135deg,#8df0a4,#3ba5c9);
+  color:#07100b;font-family:var(--pixel);font-size:8px;border-radius:3px;box-shadow:0 0 14px rgba(141,240,164,.28)}
+.brand b{font-family:var(--pixel);font-size:10px;letter-spacing:.5px;color:#e8ffef}
+.brand small{color:var(--dim2);font-size:11px;letter-spacing:1px}
+.statuses{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:20px;border:1px solid var(--line2);
+  background:#131a25;font-size:11px;color:var(--dim);white-space:nowrap}
+.chip .dot{width:6px;height:6px;border-radius:50%;background:var(--dim2);flex:none}
+.chip.ok .dot{background:var(--acc);box-shadow:0 0 8px rgba(141,240,164,.8)}
+.chip.bad .dot{background:var(--danger)}
+.chip.warn .dot{background:var(--warn)}
+.chip span.v{color:var(--txt)}
+
+.layout{position:relative;z-index:1;display:grid;grid-template-columns:196px 1fr;height:calc(100vh - 54px)}
+.sidebar{border-right:1px solid var(--line);background:#0c1017;display:flex;flex-direction:column;
+  padding:14px 10px;gap:4px;overflow:auto}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:5px;color:var(--dim);
+  text-decoration:none;font-size:12.5px;cursor:pointer;border:1px solid transparent;transition:.15s}
+.nav-item:hover{background:#141b26;color:var(--txt)}
+.nav-item.active{background:linear-gradient(90deg,rgba(141,240,164,.12),transparent);border-color:#263d2f;color:#dff8e6}
+.nav-item .ico{width:18px;height:18px;display:grid;place-items:center;font-size:13px;opacity:.85}
+.nav-item.active .ico{color:var(--acc)}
+.side-sep{height:1px;background:var(--line);margin:10px 4px}
+.side-tip{font-size:11px;color:var(--dim2);padding:8px 11px;line-height:1.7}
+.side-tip b{color:var(--dim);font-weight:500}
+.side-bottom{margin-top:auto;padding:10px 4px 2px;font-size:10.5px;color:var(--dim2)}
+main{overflow:hidden;position:relative}
+.view{display:none;height:100%}
+.view.active{display:grid}
+
+.panel{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:14px;
+  display:flex;flex-direction:column;gap:14px}
+.panel:last-child{border-right:none}
+.p-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;
+  letter-spacing:1.6px;text-transform:uppercase;color:var(--dim2);font-weight:600}
+.p-title .n{color:var(--acc);font-family:var(--mono);letter-spacing:0}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:11.5px;color:var(--dim);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.field label .val{color:var(--acc);font-family:var(--mono);font-size:11px}
+input[type=text],input[type=password],input[type=number],textarea,select{width:100%;background:#0b1017;
+  border:1px solid var(--line2);color:var(--txt);border-radius:4px;padding:7px 9px;font-size:12.5px;
+  font-family:inherit;outline:none;transition:.15s}
+input:focus,textarea:focus,select:focus{border-color:#3a5a48;box-shadow:0 0 0 2px rgba(141,240,164,.08)}
+textarea{resize:vertical;min-height:74px;line-height:1.5;font-family:var(--mono);font-size:12px}
+select{cursor:pointer;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),
+  linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-position:calc(100% - 14px) 13px,calc(100% - 9px) 13px;
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:26px}
+.row{display:flex;gap:8px}
+.row>*{flex:1;min-width:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 12px;border-radius:4px;
+  border:1px solid var(--line2);background:#161d29;color:var(--txt);font-size:12px;cursor:pointer;
+  transition:.15s;font-family:inherit;white-space:nowrap}
+.btn:hover{background:#1d2634;border-color:#3a475c}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:linear-gradient(180deg,#9df5b1,#6fd68a);color:#06120a;border-color:#7ee596;
+  font-weight:600;box-shadow:0 2px 14px rgba(141,240,164,.22)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.ghost{background:transparent}
+.btn.sm{padding:4px 9px;font-size:11px}
+.btn.block{width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.seg{display:flex;background:#0b1017;border:1px solid var(--line2);border-radius:5px;padding:3px;gap:3px}
+.seg button{flex:1;padding:6px 4px;background:transparent;border:none;color:var(--dim);font-size:11.5px;
+  cursor:pointer;border-radius:3px;font-family:inherit;transition:.15s}
+.seg button.on{background:#1e2b24;color:#c9ffd8;box-shadow:inset 0 0 0 1px #33543d}
+#seg-backend{flex-wrap:wrap}
+#seg-backend button{flex:1 1 30%;white-space:nowrap}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;
+  border:1px solid var(--line);border-radius:5px;background:#0d121a;cursor:pointer}
+.switch:hover{border-color:var(--line2)}
+.switch .t{font-size:12px;color:var(--txt)}
+.switch .s{font-size:10.5px;color:var(--dim2);margin-top:1px}
+.toggle{width:34px;height:18px;border-radius:12px;background:#232d3d;position:relative;flex:none;transition:.18s}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;
+  background:#6b788c;transition:.18s}
+.switch.on .toggle{background:#2f5a3f}
+.switch.on .toggle::after{left:18px;background:var(--acc)}
+.hint{font-size:11px;color:var(--dim2);line-height:1.6}
+.hint b{color:var(--dim)}
+.tag{display:inline-block;padding:1px 6px;border-radius:3px;font-size:10px;font-family:var(--mono);
+  background:#1c2433;border:1px solid var(--line2);color:var(--dim)}
+.tag.g{background:#152a1e;border-color:#2b4a35;color:#9be8b0}
+.tag.b{background:#122433;border-color:#254a63;color:#7fd2ff}
+.tag.w{background:#2c2417;border-color:#4a3a22;color:#ffcf8f}
+.checker{background-color:#0e131c;background-image:
+  linear-gradient(45deg,#161d29 25%,transparent 25%),linear-gradient(-45deg,#161d29 25%,transparent 25%),
+  linear-gradient(45deg,transparent 75%,#161d29 75%),linear-gradient(-45deg,transparent 75%,#161d29 75%);
+  background-size:14px 14px;background-position:0 0,0 7px,7px -7px,-7px 0}
+.pix{image-rendering:pixelated;image-rendering:crisp-edges}
+</style>
+</head>
+<body>
+<style>
+/* 生成视图 */
+#view-gen.active{grid-template-columns:352px 1fr}
+.gen-results{padding:16px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.res-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.res-head h3{font-size:13px;font-weight:600}
+.res-head .sub{font-size:11px;color:var(--dim2)}
+.grid-res{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#121822;transition:.15s;position:relative}
+.card:hover{border-color:#3a4a60;transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.card .thumb{height:150px;display:grid;place-items:center;padding:8px;cursor:pointer}
+.card .thumb img{max-width:100%;max-height:100%;object-fit:contain}
+.card .meta{padding:6px 8px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:6px}
+.card .meta .nm{font-size:10.5px;color:var(--dim);font-family:var(--mono);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.card .acts{display:flex;gap:4px;padding:0 6px 6px}
+.card .acts .btn{flex:1;padding:3px 2px;font-size:10px}
+.card .badge{position:absolute;top:6px;left:6px;padding:1px 5px;border-radius:3px;font-size:9px;
+  font-family:var(--mono);background:rgba(9,12,18,.85);border:1px solid var(--line2);color:var(--dim)}
+.empty{border:1px dashed var(--line2);border-radius:8px;padding:44px 20px;text-align:center;
+  color:var(--dim2);font-size:12px;line-height:1.9}
+.empty .big{font-size:26px;color:#2c3a4c;display:block;margin-bottom:8px}
+.progress{height:3px;background:#1a2230;border-radius:2px;overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8df0a4,#3ba5c9);transition:width .3s}
+.gen-stat{display:flex;gap:10px;font-size:11px;color:var(--dim2);font-family:var(--mono)}
+.preset-row{display:flex;flex-wrap:wrap;gap:5px}
+.preset{padding:3px 8px;border-radius:3px;border:1px solid var(--line2);background:#121924;
+  font-size:10.5px;color:var(--dim);cursor:pointer}
+.preset:hover{border-color:#3c5a46;color:#c8f0d4}
+
+/* 后处理视图 */
+#view-proc.active{grid-template-columns:296px 1fr 268px}
+.step{border:1px solid var(--line);border-radius:5px;background:#0d1218;overflow:hidden}
+.step .sh{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;border-bottom:1px solid transparent}
+.step.on .sh{border-bottom-color:var(--line)}
+.step .sh .ck{width:14px;height:14px;border:1px solid var(--line2);border-radius:3px;display:grid;
+  place-items:center;flex:none;font-size:9px;color:transparent}
+.step.on .sh .ck{background:#274d35;border-color:#3c6e4c;color:#b8ffcc}
+.step .sh .ck::after{content:"✓"}
+.step .sh .tt{font-size:12px;flex:1}
+.step:not(.on) .sh .tt{color:var(--dim2)}
+.step .sh .num{font-family:var(--mono);font-size:10px;color:var(--dim2)}
+.step .sb{padding:8px 10px 10px;display:none;flex-direction:column;gap:8px}
+.step.on .sb{display:flex}
+.step .sb .mini{font-size:10.5px;color:var(--dim2)}
+.preview-wrap{padding:14px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.stage{flex:1;min-height:120px;border:1px solid var(--line);border-radius:8px;display:grid;
+  place-items:center;position:relative;overflow:hidden;padding:16px}
+.stage img{max-width:100%;max-height:100%;object-fit:contain}
+.stage .ph{color:#2b3a4d;font-size:13px;text-align:center;line-height:1.8}
+.stage .tagfloat{position:absolute;top:8px;right:10px;font-family:var(--mono);font-size:10px;
+  background:rgba(9,12,18,.8);padding:2px 7px;border-radius:3px;border:1px solid var(--line2);color:var(--dim)}
+.drop{border:1px dashed var(--line2);border-radius:6px;padding:16px;text-align:center;color:var(--dim2);
+  font-size:11.5px;cursor:pointer;transition:.15s}
+.drop:hover{border-color:#3f6250;color:var(--dim);background:#0e1620}
+.drop.over{border-color:var(--acc);background:#12241a;color:#bff5cc}
+.src-info{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);
+  border-radius:5px;background:#0d121a}
+.src-info img{width:38px;height:38px;object-fit:contain;border:1px solid var(--line)}
+.src-info .txt{flex:1;min-width:0}
+.src-info .txt .a{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.src-info .txt .b{font-size:10px;color:var(--dim2);font-family:var(--mono)}
+
+/* 精灵表视图 */
+#view-sheet.active{grid-template-columns:1fr 320px}
+.sheet-left{display:flex;flex-direction:column;gap:12px;padding:14px;overflow:auto;border-right:1px solid var(--line)}
+.frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.frame{border:1px solid var(--line);border-radius:5px;background:#0f1520;padding:5px;position:relative}
+.frame img{width:100%;height:76px;object-fit:contain;cursor:pointer}
+.frame .fi{position:absolute;top:3px;left:4px;font-family:var(--mono);font-size:9px;color:var(--dim2)}
+.frame .fx{position:absolute;top:2px;right:3px;cursor:pointer;color:var(--dim2);font-size:12px;padding:0 3px}
+.frame .fx:hover{color:var(--danger)}
+.frame .fm{display:flex;justify-content:space-between;padding:2px 2px 0}
+.frame .fm button{background:none;border:none;color:var(--dim2);cursor:pointer;font-size:10px;padding:0 3px}
+.frame .fm button:hover{color:var(--acc)}
+.anim-box{flex:1;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;
+  min-height:170px;padding:14px}
+.anim-box img{max-width:100%;max-height:260px;object-fit:contain}
+.sheet-preview{max-width:100%;max-height:180px;object-fit:contain}
+
+/* 素材库视图 */
+#view-lib.active{grid-template-columns:1fr 340px}
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px}
+.lib-item{border:1px solid var(--line);border-radius:5px;background:#0f1520;overflow:hidden}
+.lib-item img{width:100%;height:108px;object-fit:contain;cursor:pointer;display:block}
+.lib-item .li{padding:4px 6px;border-top:1px solid var(--line)}
+.lib-item .li .a{font-size:10px;color:var(--dim);font-family:var(--mono);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.lib-item .li .b{font-size:9.5px;color:var(--dim2);font-family:var(--mono)}
+.res-card{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:#0d121a;
+  display:flex;flex-direction:column;gap:3px}
+.res-card .rc-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.res-card .rc-h a{color:var(--blue);font-size:12px;text-decoration:none;font-weight:500}
+.res-card .rc-h a:hover{text-decoration:underline}
+.res-card .rc-d{font-size:10.5px;color:var(--dim2);line-height:1.55}
+
+/* 弹窗 */
+.mask{position:fixed;inset:0;background:rgba(4,7,11,.72);backdrop-filter:blur(3px);z-index:40;
+  display:none;align-items:center;justify-content:center}
+.mask.on{display:flex}
+.modal{width:min(560px,92vw);max-height:84vh;background:var(--panel);border:1px solid var(--line2);
+  border-radius:8px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.5)}
+.modal.wide{width:min(880px,94vw)}
+.modal-h{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.modal-h h3{font-size:13px;font-weight:600}
+.modal-b{padding:16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.modal-f{padding:11px 16px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+.x{background:none;border:none;color:var(--dim2);font-size:16px;cursor:pointer;line-height:1}
+.x:hover{color:var(--txt)}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:#141c27;
+  border:1px solid var(--line2);color:var(--txt);padding:9px 16px;border-radius:5px;font-size:12px;
+  opacity:0;pointer-events:none;transition:.25s;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.err{border-color:#5a2731;color:#ffc2cc;background:#22141a}
+#toast{max-width:min(720px,88vw);white-space:normal;line-height:1.6}
+.service-alert{position:fixed;top:62px;left:210px;right:14px;z-index:35;display:none;align-items:center;
+  gap:10px;padding:10px 12px;border:1px solid #633340;border-radius:6px;background:#25171f;color:#ffc2cc;
+  box-shadow:0 10px 30px rgba(0,0,0,.4);font-size:12px}
+.service-alert.on{display:flex}
+.service-alert .msg{flex:1;min-width:0}
+.service-alert code{font-family:var(--mono);color:#ffbd6b}
+.batch-list{max-height:116px;overflow:auto;border:1px solid var(--line);border-radius:4px;padding:6px;
+  font-family:var(--mono);font-size:10px;color:var(--dim)}
+.batch-line{display:flex;gap:6px;padding:3px 2px;border-bottom:1px solid #18202c}
+.batch-line:last-child{border-bottom:none}
+.batch-line .ok{color:var(--acc)}.batch-line .bad{color:var(--danger)}
+.lib-actions{display:flex;gap:3px;padding:5px;border-top:1px solid var(--line)}
+.lib-actions .btn{flex:1;padding:2px 1px;font-size:9px;min-width:0}
+.lib-actions .btn.del:hover{color:var(--danger);border-color:#633340}
+.lib-search{width:150px!important;padding:5px 8px!important;font-size:11px!important}
+@media(max-width:900px){.service-alert{left:10px}}
+.spin{display:inline-block;width:11px;height:11px;border:2px solid #2c3a4c;border-top-color:var(--acc);
+  border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.loading-line{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim)}
+
+@media (max-width:1180px){
+  #view-proc.active{grid-template-columns:260px 1fr;grid-template-rows:1fr auto}
+  #view-proc.active .panel.right{grid-column:1/-1;border-top:1px solid var(--line);max-height:230px}
+}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .sidebar{display:none}
+}
+</style>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="mark">PW</div>
+    <b>PIXEL</b><b>WORKBENCH</b><small>像素素材工作台</small>
+  </div>
+  <div class="statuses">
+    <div class="chip" id="st-server"><i class="dot"></i>本地服务 <span class="v">检测中</span></div>
+    <div class="chip" id="st-comfy"><i class="dot"></i>ComfyUI <span class="v">检测中</span></div>
+    <div class="chip" id="st-pl"><i class="dot"></i>PixelLab <span class="v">—</span></div>
+    <div class="chip" id="st-poll"><i class="dot"></i>Pollinations <span class="v">—</span></div>
+  </div>
+  <button class="btn ghost sm" id="btn-reconnect">重新连接</button>
+  <button class="btn ghost sm" id="btn-settings">设置</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar">
+    <a class="nav-item active" data-view="gen" href="#gen"><span class="ico">✦</span>AI 生成</a>
+    <a class="nav-item" data-view="proc" href="#proc"><span class="ico">◈</span>后处理流水线</a>
+    <a class="nav-item" data-view="sheet" href="#sheet"><span class="ico">▦</span>精灵表 / 动画</a>
+    <a class="nav-item" data-view="lib" href="#lib"><span class="ico">▤</span>素材库 / 资源</a>
+    <div class="side-sep"></div>
+    <div class="side-tip">
+      <b>本地通道</b> 无限量·可商用<br>
+      <b>云端通道</b> 免装·有限流<br>
+      <b>后处理</b> 统一调色板锁风格
+    </div>
+    <div class="side-bottom">
+      <div style="font-family:var(--mono);color:#3a4657">127.0.0.1:8765</div>
+      <div id="asset-count" style="margin-top:4px">— 个素材</div>
+    </div>
+  </nav>
+
+  <main>
+    <div class="service-alert" id="service-alert" role="alert">
+      <span id="alert-spin" class="spin" style="display:none"></span>
+      <span>⚠</span><span class="msg" id="service-alert-msg"></span>
+      <a class="btn sm" id="btn-alert-retry" href="pwbench://start">启动本地服务</a>
+    </div>
+    <!-- ============================ AI 生成 ============================ -->
+    <section class="view active" id="view-gen">
+      <aside class="panel">
+        <div class="p-title">生成参数 <span class="n" id="gen-mode">LOCAL</span></div>
+
+        <div class="field">
+          <label>生成后端</label>
+          <div class="seg" id="seg-backend">
+            <button data-b="comfyui" class="on">本地</button>
+            <button data-b="pixellab">PixelLab</button>
+            <button data-b="pollinations">Pollinations</button>
+            <button data-b="pool">API 池</button>
+            <button data-b="code">纯代码</button>
+            <button data-b="pixelmon">pixelmon</button>
+          </div>
+          <div class="hint" id="backend-hint">本地 ComfyUI：无限量、完全离线、可商用。首次需确保 ComfyUI 已启动。</div>
+        </div>
+
+        <div class="field" id="code-params" style="display:none">
+          <label>绘制对象</label>
+          <select id="sel-code-kind"></select>
+          <div class="row">
+            <div class="field"><label>尺寸</label>
+              <select id="sel-code-size">
+                <option value="32">32×32</option><option value="48">48×48</option>
+                <option value="64" selected>64×64</option><option value="96">96×96</option>
+                <option value="128">128×128</option></select></div>
+            <div class="field"><label>调色板</label><select id="sel-code-pal"></select></div>
+          </div>
+          <div class="switch on" id="sw-code-outline">
+            <div><div class="t">描边</div><div class="s">用调色板最深色补 1px 外轮廓</div></div>
+            <div class="toggle"></div>
+          </div>
+          <div class="hint">零模型、零网络，几何图元程序化绘制，秒出图；同一 seed 必得同一张。</div>
+        </div>
+
+        <div class="field" id="px-params" style="display:none">
+          <label>pixelmon 参数</label>
+          <div class="row">
+            <div class="field"><label>成品尺寸</label>
+              <select id="sel-px-size">
+                <option value="32">32×32</option><option value="48">48×48</option>
+                <option value="64" selected>64×64</option><option value="128">128×128</option></select></div>
+            <div class="field"><label>调色板</label><select id="sel-px-pal"></select></div>
+          </div>
+          <div class="field"><label>风格</label>
+            <select id="sel-px-style">
+              <option value="">默认（不加风格词）</option>
+              <option value="clean">clean · 干净描边</option>
+              <option value="16bit">16bit · SNES</option>
+              <option value="finalfantasy">finalfantasy · 16 位 JRPG</option>
+              <option value="clean,finalfantasy">clean + finalfantasy · 封神小兵同款</option>
+              <option value="detailed">detailed · 多色细节</option>
+              <option value="cute">cute · Q 版</option>
+            </select></div>
+          <div class="hint">走 vendor\pixelmon 的原生管线（SDXL 底模 + 像素 LoRA + 内置调色板）；本机约 50 秒一张，需要 ComfyUI 在 8188 运行。</div>
+          <div class="switch" id="sw-px-anim">
+            <div><div class="t">四向 + 动作帧</div><div class="s">四向 turnaround + 每方向动作条，约 20–40 分钟</div></div>
+            <div class="toggle"></div>
+          </div>
+          <div id="px-anim-params" style="display:none">
+            <div class="row">
+              <div class="field"><label>动作</label>
+                <select id="sel-px-moves">
+                  <option value="walk,attack">行走 + 攻击</option>
+                  <option value="walk">仅行走</option>
+                  <option value="attack">仅攻击</option>
+                </select></div>
+              <div class="field"><label>方向</label>
+                <select id="sel-px-dirs"><option value="4">四向</option></select></div>
+            </div>
+            <div class="field"><label>参考精灵（可选）</label>
+              <input type="text" id="in-px-ref" placeholder="assets/out/fengshen_infantry_128.png">
+            </div>
+            <div class="hint">走 pixelmon 的 <code>--moves --directions 4</code>：先画四向，再逐帧复制角色；完成后自动拼四向表、动作表和 atlas，并打包 ZIP。全程本地，不走 Seedream。</div>
+          </div>
+        </div>
+
+        <div class="field" id="pool-params" style="display:none">
+          <label>通道</label>
+          <select id="sel-provider"><option value="auto">自动降级（按台账顺序）</option></select>
+          <div class="hint" id="pool-hint">读 config.json 里 api_pool_path 指向的密钥台账，失败按 usage_order 顺延。</div>
+        </div>
+
+        <div class="field" id="field-prompt">
+          <label>提示词 <span class="val" id="prompt-len">0</span></label>
+          <textarea id="in-prompt" placeholder="描述你要的素材…">pixel art, a single cute slime monster character, one subject only, centered, full body, plain flat white background, no scenery, no map, no grid, game sprite, 16 bit</textarea>
+          <div class="preset-row">
+            <span class="preset" data-p="char">角色</span>
+            <span class="preset" data-p="enemy">怪物</span>
+            <span class="preset" data-p="item">物品图标</span>
+            <span class="preset" data-p="tile">地形块</span>
+            <span class="preset" data-p="ui">UI 元素</span>
+            <span class="preset" data-p="scene">场景</span>
+          </div>
+        </div>
+
+        <div class="field" id="field-px-preset">
+          <label>pixelmon 预设 <span class="val" id="preset-count"></span></label>
+          <select id="sel-px-preset"><option value="">不套用（自选提示词）</option></select>
+          <div class="hint">套用会把提示词、目标尺寸、调色板、网格吸附一起设好。</div>
+        </div>
+
+        <div class="field" id="field-negative">
+          <label>负向提示词</label>
+          <textarea id="in-negative" style="min-height:52px" placeholder="可选">map, tileset, grid, pattern, multiple characters, scenery, background detail, ground, blurry, realistic, 3d, text, watermark</textarea>
+        </div>
+
+        <div class="row" id="row-canvas">
+          <div class="field"><label>画布宽 <span class="val" id="w-v">768</span></label>
+            <input type="range" id="in-w" min="512" max="1024" step="64" value="768">
+          </div>
+          <div class="field"><label>画布高 <span class="val" id="h-v">768</span></label>
+            <input type="range" id="in-h" min="512" max="1024" step="64" value="768">
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field"><label>数量 <span class="val" id="cnt-v">1</span></label>
+            <input type="range" id="in-count" min="1" max="8" step="1" value="1">
+          </div>
+          <div class="field"><label>Seed <span class="val">-1 随机</span></label>
+            <input type="number" id="in-seed" value="-1" placeholder="-1">
+          </div>
+        </div>
+
+        <div id="comfy-params">
+          <div class="row">
+            <div class="field"><label>步数 <span class="val" id="st-v">28</span></label>
+              <input type="range" id="in-steps" min="8" max="40" step="1" value="28">
+            </div>
+            <div class="field"><label>CFG <span class="val" id="cfg-v">7</span></label>
+              <input type="range" id="in-cfg" min="1" max="14" step="0.5" value="7">
+            </div>
+          </div>
+          <div class="field" style="margin-top:8px">
+            <label>底模 <button class="btn ghost sm" id="btn-models-reload" type="button" style="padding:0 5px">刷新</button></label>
+            <select id="sel-ckpt"><option>加载中…</option></select>
+          </div>
+          <div class="field">
+            <label>像素 LoRA</label>
+            <select id="sel-lora"><option>加载中…</option></select>
+          </div>
+          <div class="field">
+            <label>LoRA 强度 <span class="val" id="lw-v">0.85</span></label>
+            <input type="range" id="in-lora-w" min="0" max="1.5" step="0.05" value="0.85">
+          </div>
+        </div>
+
+        <div class="switch" id="sw-auto">
+          <div><div class="t">生成后自动后处理</div><div class="s">自动抠底 + 缩到目标尺寸 + 统一调色板</div></div>
+          <div class="toggle"></div>
+        </div>
+
+        <div id="auto-params" style="display:none;flex-direction:column;gap:8px">
+          <div class="row">
+            <div class="field"><label>目标尺寸</label>
+              <select id="sel-target">
+                <option value="16">16×16</option><option value="24">24×24</option>
+                <option value="32">32×32</option><option value="48" selected>48×48</option>
+                <option value="64">64×64</option><option value="96">96×96</option>
+                <option value="128">128×128</option>
+              </select>
+            </div>
+            <div class="field"><label>调色板</label>
+              <select id="sel-palette-gen"></select>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn primary block" id="btn-generate">开始生成</button>
+        <div class="row" id="gen-job-actions" style="display:none">
+          <button class="btn block" id="btn-cancel-gen">取消当前任务</button>
+          <button class="btn block" id="btn-retry-gen" style="display:none">重试上次参数</button>
+        </div>
+        <div class="progress" id="gen-prog" style="display:none"><i></i></div>
+        <div class="loading-line" id="gen-status" style="display:none"></div>
+        <div class="hint">快捷键 <b>Ctrl+Enter</b> 直接生成。生成为异步任务，可离开页面后回来查看。</div>
+      </aside>
+
+      <div class="gen-results">
+        <div class="res-head">
+          <h3>生成结果</h3>
+          <span class="sub" id="res-sub">尚无结果</span>
+          <div style="margin-left:auto;display:flex;gap:6px">
+            <button class="btn sm" id="btn-clear-res">清空列表</button>
+            <button class="btn sm" id="btn-refresh-assets">刷新素材库</button>
+          </div>
+        </div>
+        <div class="grid-res" id="res-grid"></div>
+        <div id="anim-pack" style="display:none;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:#0d141d">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <b style="font-size:13px">四向动画包</b>
+            <span class="hint" id="anim-pack-dir" style="margin:0"></span>
+            <button class="btn sm" id="btn-anim-zip">下载 ZIP</button>
+            <button class="btn sm" id="btn-anim-atlas">打开 atlas</button>
+          </div>
+        </div>
+        <div class="empty" id="res-empty">
+          <span class="big">✦</span>
+          还没有生成任何素材。<br>
+          在左侧写好提示词，点「开始生成」；或先用「角色 / 物品」预设跑一张试试。
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ 后处理 ============================ -->
+    <section class="view" id="view-proc">
+      <aside class="panel">
+        <div class="p-title">流水线步骤 <span class="n" id="proc-order">1→7</span></div>
+        <div id="steps"></div>
+        <div class="hint">点击标题栏可开关该步骤；参数实时生效，预览会自动刷新。步骤按编号顺序执行。</div>
+        <button class="btn block" id="btn-proc-reset">恢复默认参数</button>
+      </aside>
+
+      <div class="preview-wrap">
+        <div class="stage checker" id="stage">
+          <div class="ph" id="stage-ph">
+            选择一张图开始<br><span style="font-size:11px;color:#3f4f63">上传 / 从生成结果 / 从素材库</span>
+          </div>
+          <div class="tagfloat" id="stage-tag" style="display:none"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>原图</label>
+            <div class="src-info" id="src-info" style="display:none">
+              <img id="src-thumb" class="pix checker" alt="">
+              <div class="txt"><div class="a" id="src-name">—</div><div class="b" id="src-dim">—</div></div>
+            </div>
+            <div class="drop" id="drop" style="margin-top:6px">拖入图片 / 点击选择文件</div>
+            <input type="file" id="file-input" accept="image/*" style="display:none">
+          </div>
+          <div class="field" style="flex:0 0 132px">
+            <label>来源</label>
+            <button class="btn sm block" id="btn-pick-gen">从生成结果</button>
+            <button class="btn sm block" id="btn-pick-lib" style="margin-top:6px">从素材库</button>
+            <label style="margin-top:10px">对比</label>
+            <button class="btn sm block" id="btn-compare">查看原图</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="panel right">
+        <div class="p-title">导出 <span class="n" id="proc-colors">—</span></div>
+        <div class="field">
+          <label>整倍放大 <span class="val" id="scale-v">8×</span></label>
+          <input type="range" id="in-scale" min="1" max="16" step="1" value="8">
+        </div>
+        <div class="field">
+          <label>输出尺寸</label>
+          <div class="hint" id="out-dim">—</div>
+        </div>
+        <button class="btn primary block" id="btn-proc-save">保存到素材库</button>
+        <button class="btn block" id="btn-proc-download">下载 PNG</button>
+        <div class="side-sep" style="margin:4px 0"></div>
+        <div class="p-title">送入下一步</div>
+        <button class="btn block" id="btn-to-sheet">加入精灵表</button>
+        <div class="side-sep" style="margin:4px 0"></div>
+        <div class="p-title">预设</div>
+        <div class="field">
+          <label>快速预设</label>
+          <select id="sel-preset">
+            <option value="">— 选择 —</option>
+            <option value="16bit">16-bit 角色 (64px · ENDESGA)</option>
+            <option value="nx">小尺寸精灵 (32px · PICO-8)</option>
+            <option value="gb">GameBoy 风 (48px · 4 色)</option>
+            <option value="icon">物品图标 (32px · 去描边)</option>
+            <option value="tile">地形块 (16px · 无裁剪)</option>
+          </select>
+        </div>
+        <div class="hint">所有处理在本地 Python 端完成，不上传任何图。</div>
+        <div class="side-sep" style="margin:4px 0"></div>
+        <div class="p-title">批量处理 <span class="n" id="batch-count">0 张</span></div>
+        <div class="hint">使用当前全部流水线参数，逐张处理；单张失败不会中断整批。</div>
+        <button class="btn block" id="btn-batch-pick">选择多张素材</button>
+        <button class="btn primary block" id="btn-batch-start" disabled>开始批处理</button>
+        <button class="btn block" id="btn-batch-cancel" style="display:none">取消批处理</button>
+        <div class="progress" id="batch-prog" style="display:none"><i></i></div>
+        <div class="hint" id="batch-status">尚未选择图片。</div>
+        <div class="batch-list" id="batch-list" style="display:none"></div>
+        <button class="btn sm block" id="btn-batch-open-lib" style="display:none">在素材库查看成品</button>
+      </aside>
+    </section>
+    <!-- ============================ 精灵表 ============================ -->
+    <section class="view" id="view-sheet">
+      <div class="sheet-left">
+        <div class="res-head">
+          <h3>帧序列</h3>
+          <span class="sub" id="sheet-count">0 帧</span>
+          <div style="margin-left:auto;display:flex;gap:6px">
+            <button class="btn sm" id="btn-sheet-add-gen">从生成结果</button>
+            <button class="btn sm" id="btn-sheet-add-lib">从素材库</button>
+            <button class="btn sm" id="btn-sheet-add-file">上传图片</button>
+            <button class="btn sm" id="btn-sheet-clear">清空</button>
+          </div>
+        </div>
+        <div class="frames" id="frames"></div>
+        <div class="empty" id="sheet-empty">
+          <span class="big">▦</span>
+          还没有帧。<br>从生成结果 / 素材库 / 本地上传加入图片，顺序即动画播放顺序。
+        </div>
+        <div class="p-title" style="margin-top:6px">动画预览</div>
+        <div class="anim-box checker" id="anim-box">
+          <div style="color:#2b3a4d;font-size:12px">加入帧后自动播放</div>
+        </div>
+        <div class="p-title" style="margin-top:6px">导出预览</div>
+        <div class="anim-box checker" style="min-height:110px">
+          <img class="pix sheet-preview" id="sheet-preview" style="display:none" alt="">
+          <div id="sheet-preview-ph" style="color:#2b3a4d;font-size:12px;text-align:center">
+            点右侧「生成精灵表」查看拼合结果
+          </div>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div class="p-title">精灵表设置 <span class="n" id="sheet-grid-info">—</span></div>
+
+        <div class="row">
+          <div class="field"><label>列数 <span class="val" id="cols-v">自动</span></label>
+            <input type="range" id="in-cols" min="1" max="12" step="1" value="4">
+          </div>
+          <div class="field"><label>间距 <span class="val" id="pad-v">0</span></label>
+            <input type="range" id="in-pad" min="0" max="16" step="1" value="0">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>单帧尺寸</label>
+          <select id="sel-cell">
+            <option value="auto">自动（取最大帧）</option>
+            <option value="16">16×16</option><option value="24">24×24</option>
+            <option value="32">32×32</option><option value="48">48×48</option>
+            <option value="64">64×64</option><option value="96">96×96</option>
+            <option value="128">128×128</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>播放帧率 <span class="val" id="fps-v">8 fps</span></label>
+          <input type="range" id="in-fps" min="1" max="24" step="1" value="8">
+        </div>
+
+        <div class="field">
+          <label>导出放大 <span class="val" id="sscale-v">1×</span></label>
+          <input type="range" id="in-sscale" min="1" max="8" step="1" value="1">
+        </div>
+
+        <div class="p-title" style="margin-top:4px">每行动作</div>
+        <div id="anim-rows" style="display:flex;flex-direction:column;gap:8px"></div>
+
+        <button class="btn primary block" id="btn-sheet-build">生成精灵表</button>
+        <div class="row">
+          <button class="btn block" id="btn-sheet-download" disabled>下载 PNG</button>
+          <button class="btn block" id="btn-sheet-atlas" disabled>atlas.json</button>
+        </div>
+        <div class="hint" id="sheet-result-hint">导出后此处显示保存路径。atlas 可直接给 Godot / Unity 用。</div>
+      </aside>
+    </section>
+
+    <!-- ============================ 素材库 ============================ -->
+    <section class="view" id="view-lib">
+      <div class="sheet-left" style="border-right:1px solid var(--line)">
+        <div class="res-head">
+          <h3>本地素材</h3>
+          <span class="sub" id="lib-sub">—</span>
+          <div style="margin-left:auto;display:flex;gap:6px">
+            <input type="text" class="lib-search" id="lib-search" placeholder="搜索文件名…">
+            <select id="sel-lib-group" style="width:auto;padding:4px 26px 4px 8px;font-size:11px">
+              <option value="">全部分组</option>
+              <option value="gen">生成 gen</option>
+              <option value="out">成品 out</option>
+              <option value="sheet">精灵表 sheet</option>
+              <option value="refs">参考 refs</option>
+            </select>
+            <button class="btn sm" id="btn-lib-refresh">刷新</button>
+            <button class="btn sm" id="btn-lib-upload">上传</button>
+          </div>
+        </div>
+        <div class="lib-grid" id="lib-grid"></div>
+        <div class="empty" id="lib-empty"><span class="big">▤</span>素材目录为空。<br>生成或处理后的图会自动出现在这里。</div>
+        <div class="hint">素材根目录：<b>assets/</b>。可直接往对应子目录丢文件，点刷新即可。</div>
+      </div>
+
+      <aside class="panel">
+        <div class="p-title">免费资源库 <span class="n">REF</span></div>
+        <div class="hint" style="margin-bottom:-4px">点名称直达。许可标注在下方，商用前请再核对一次原页面。</div>
+        <div id="res-list" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div class="side-sep"></div>
+        <div class="p-title">选图提示</div>
+        <div class="hint">
+          <b>CC0</b> 无需署名可商用（Kenney / Pixel Frog / GameArt2D）。<br>
+          <b>CC-BY</b> 需署名（OpenGameArt 多数 / game-icons.net）。<br>
+          <b>CraftPix</b> 可商用但禁止转售源文件，<span class="tag w">禁止用于训练 AI</span>
+        </div>
+      </aside>
+    </section>
+<style>
+input[type=range]{-webkit-appearance:none;appearance:none;height:20px;background:transparent;width:100%;padding:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:#232d3d;border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4px;
+  border-radius:2px;background:var(--acc);border:1px solid #2f7a4a;cursor:pointer;box-shadow:0 0 6px rgba(141,240,164,.35)}
+input[type=range]::-moz-range-track{height:4px;background:#232d3d;border-radius:2px}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:2px;background:var(--acc);
+  border:1px solid #2f7a4a;cursor:pointer}
+input[type=color]{width:100%;height:30px;background:#0b1017;border:1px solid var(--line2);border-radius:4px;padding:2px;cursor:pointer}
+</style>
+
+<div class="mask" id="mask-settings">
+  <div class="modal">
+    <div class="modal-h"><h3>通道设置</h3><button class="x" data-close="mask-settings">×</button></div>
+    <div class="modal-b">
+      <div class="field">
+        <label>ComfyUI 地址</label>
+        <input type="text" id="cfg-comfy" placeholder="http://127.0.0.1:8188">
+        <div class="hint">本机默认 8188；工作台通过 Python 代理访问，无需额外配置浏览器跨域。</div>
+      </div>
+      <div class="field">
+        <label>PixelLab API Token</label>
+        <input type="password" id="cfg-pl" placeholder="留空则不启用该通道">
+        <div class="hint">在 <b>api.pixellab.ai</b> 取 token，免费档有每日额度。只存本地 config.json。</div>
+      </div>
+      <div class="field">
+        <label>Pollinations 模型</label>
+        <input type="text" id="cfg-poll" placeholder="flux">
+        <div class="hint">免 key，单 IP 约 45 秒一张，带小角标。</div>
+      </div>
+      <div class="row">
+        <div class="field"><label>默认底模</label><select id="cfg-ckpt"></select></div>
+        <div class="field"><label>默认 LoRA</label><select id="cfg-lora"></select></div>
+      </div>
+    </div>
+    <div class="modal-f">
+      <button class="btn" data-close="mask-settings">取消</button>
+      <button class="btn primary" id="btn-save-settings">保存设置</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="mask-picker">
+  <div class="modal wide">
+    <div class="modal-h"><h3 id="picker-title">选择图片</h3><button class="x" data-close="mask-picker">×</button></div>
+    <div class="modal-b">
+      <div class="hint" id="picker-hint">点选一张图。</div>
+      <div class="lib-grid" id="picker-grid"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script>
+/* ==================== 基础工具 ==================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const el = (tag, cls, html) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (html != null) n.innerHTML = html;
+  return n;
+};
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+const API_BASE = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
+function normalizeUrls(value) {
+  if (Array.isArray(value)) { value.forEach(normalizeUrls); return value; }
+  if (value && typeof value === 'object') {
+    Object.keys(value).forEach(k => {
+      if (k === 'url' && typeof value[k] === 'string' && value[k].startsWith('/') && API_BASE) {
+        value[k] = API_BASE + value[k];
+      } else normalizeUrls(value[k]);
+    });
+  }
+  return value;
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function showServiceError(msg) {
+  if (S.boot && S.boot.active) return; // 自启动进行中，不覆盖启动进度
+  $('#service-alert-msg').innerHTML = esc(msg) + ' 点击右侧按钮可自动拉起本地服务。';
+  $('#service-alert').classList.add('on');
+  $('#alert-spin').style.display = 'none';
+  setChip('#st-server', false, '未连接', msg);
+}
+function clearServiceError() {
+  $('#service-alert').classList.remove('on');
+  $('#alert-spin').style.display = 'none';
+  setChip('#st-server', true, '已连接', API_BASE || location.origin);
+}
+
+/* ==================== 双击 HTML 自动拉起服务 ==================== */
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function triggerLaunchProtocol() {
+  // 后台尝试：Chrome 可能因缺少用户手势而拦截，失败也不影响后续点击启动。
+  try {
+    const ifr = document.createElement('iframe');
+    ifr.style.cssText = 'position:absolute;width:0;height:0;border:0;opacity:0;pointer-events:none';
+    ifr.src = 'pwbench://start';
+    document.body.appendChild(ifr);
+    setTimeout(() => { try { ifr.remove(); } catch (e) {} }, 5000);
+  } catch (e) { /* 协议未注册时静默失败 */ }
+}
+
+function triggerLaunchByGesture() {
+  // 用户点击时触发，浏览器才会真正调用自定义协议。
+  const a = document.createElement('a');
+  a.href = 'pwbench://start';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => a.remove(), 1000);
+}
+
+function setBootText(html) {
+  $('#service-alert-msg').innerHTML = html;
+  $('#service-alert').classList.add('on');
+  $('#alert-spin').style.display = 'inline-block';
+  setChip('#st-server', false, '启动中', '正在启动本地服务');
+}
+
+async function probeStatus() {
+  try {
+    const r = await fetch(API_BASE + '/api/status', { cache: 'no-store' });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j && j.ok ? normalizeUrls(j) : null;
+  } catch (e) { return null; }
+}
+
+async function startAutoBoot() {
+  if (S.boot.active) return false;
+  S.boot.active = true;
+  const t0 = Date.now();
+  let attempts = 1;
+  triggerLaunchProtocol();
+  setBootText('正在启动本地服务（ComfyUI 首次加载约 60-120 秒）… <b>0s</b>');
+
+  while (Date.now() - t0 < 260000) {
+    await sleep(2000);
+    const elapsed = Math.round((Date.now() - t0) / 1000);
+
+    // 无手势的后台触发可能被浏览器拦截；真正的兜底是用户点“启动本地服务”链接。
+    if (elapsed > 8 && attempts < 2) { attempts++; triggerLaunchProtocol(); }
+
+    const st = await probeStatus();
+    if (st) {
+      S.boot.active = false;
+      clearServiceError();
+      S.status = st;
+      setChip('#st-comfy', st.comfyui.ok, st.comfyui.ok ? '已连接' : '加载中', st.comfyui.msg);
+      setChip('#st-pl', st.pixellab.ok, st.pixellab.ok ? '已配置' : '未配置', st.pixellab.msg);
+      S.pl = st.pixellab;
+      if (S.gen.backend === 'pixellab') $('#backend-hint').textContent = backendHint('pixellab');
+      setChip('#st-poll', true, '', '免 key · 有限流');
+      toast('本地服务已就绪');
+      await loadConfig().catch(() => {});
+      await Promise.allSettled([loadPalettes(), loadModels(), loadAssets(), loadPresets(), loadProviders(), loadCodeKinds(), loadPixelmonInfo()]);
+      return true;
+    }
+
+    const hint = elapsed > 15
+      ? '<br><span style="color:#ffbd6b">若一直没反应：双击一次 <code>注册一键启动.bat</code>（只需一次），之后双击 HTML 即可自动启动。</span>'
+      : '';
+    setBootText('正在启动本地服务（ComfyUI 首次加载约 60-120 秒）… <b>' + elapsed + 's</b>' + hint);
+  }
+
+  S.boot.active = false;
+  setBootText('没能自动启动。请双击 <code>启动全部.bat</code>，或先运行一次 <code>注册一键启动.bat</code>。');
+  $('#alert-spin').style.display = 'none';
+  setChip('#st-server', false, '未连接', '自动启动超时');
+  return false;
+}
+async function api(path, body, method = 'POST') {
+  const opt = { method, headers: {}, cache: 'no-store' };
+  if (body !== undefined) {
+    opt.headers['Content-Type'] = 'application/json';
+    opt.body = JSON.stringify(body);
+  }
+  const controller = new AbortController();
+  opt.signal = controller.signal;
+  const timeout = setTimeout(() => controller.abort(), method === 'GET' ? 15000 : 90000);
+  let r;
+  try {
+    r = await fetch(API_BASE + path, opt);
+    clearServiceError();
+  } catch (e) {
+    const msg = e.name === 'AbortError'
+      ? '本地服务响应超时（' + path + '）'
+      : '无法连接本地服务（' + (API_BASE || location.origin) + '）：' + (e.message || 'Failed to fetch');
+    showServiceError(msg);
+    throw new Error(msg);
+  } finally { clearTimeout(timeout); }
+  let j;
+  try { j = await r.json(); } catch (e) { throw new Error('服务返回异常（HTTP ' + r.status + '，' + path + '）'); }
+  if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return normalizeUrls(j);
+}
+
+let toastTimer = null;
+function toast(msg, isErr) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'on' + (isErr ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = isErr ? 'err' : ''; }, isErr ? 4200 : 2400);
+}
+
+function fmtSize(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' KB';
+  return (n / 1024 / 1024).toFixed(1) + ' MB';
+}
+
+/* ==================== 全局状态 ==================== */
+const S = {
+  view: 'gen',
+  status: null,
+  cfg: {},
+  palettes: {},
+  models: { checkpoints: [], loras: [] },
+  gen: { backend: 'comfyui', jobId: null, images: [], busy: false, auto: false, lastParams: null, pollErrors: 0 },
+  proc: { src: null, srcInfo: null, cfg: null, scale: 8, preview: null, info: null, compare: false, showRaw: false, reqSeq: 0 },
+  batch: { items: [], jobId: null, busy: false },
+  boot: { active: false },
+  sheet: { frames: [], cols: 4, autoCols: true, pad: 0, cell: 'auto', fps: 8, scale: 1, result: null, idx: 0, timer: null, playing: true },
+  lib: { items: [], group: '', query: '' },
+  picker: { mode: 'proc', multi: false, picked: [] }
+};
+
+/* ==================== 提示词预设 ==================== */
+const PRESETS = {
+  char: 'pixel art, a single {hero knight} standing, one character only, centered, full body, plain flat white background, no scenery, no map, no grid, game sprite, 16 bit',
+  enemy: 'pixel art, a single {slime monster} creature, one subject only, centered, full body, plain flat white background, no scenery, no map, no grid, game sprite, 16 bit',
+  item: 'pixel art, one game item icon of a {red potion bottle}, single object, centered, plain flat white background, no shadow, 16 bit',
+  tile: 'pixel art, seamless tileable top-down texture of {mossy stone floor}, 16 bit, square tile, flat lighting, no perspective',
+  ui: 'pixel art, one game UI element: a {wooden inventory slot frame}, flat, centered, plain white background, 16 bit',
+  scene: 'pixel art game background of a {dark forest clearing at dusk}, side-scrolling parallax layer, 16 bit, no characters'
+};
+
+/* ==================== 视图切换 ==================== */
+function setView(v) {
+  S.view = v;
+  $$('.nav-item').forEach(a => a.classList.toggle('active', a.dataset.view === v));
+  $$('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
+  if (v === 'lib') loadAssets();
+  if (v === 'proc') setTimeout(procRefresh, 60);
+  if (v === 'sheet') renderFrames();
+}
+
+/* ==================== 状态检测 ==================== */
+async function refreshStatus() {
+  try {
+    const st = await api('/api/status', undefined, 'GET');
+    S.status = st;
+    clearServiceError();
+    setChip('#st-comfy', st.comfyui.ok, st.comfyui.ok ? '已连接' : '未连接', st.comfyui.msg);
+    setChip('#st-pl', st.pixellab.ok, st.pixellab.ok ? '已配置' : '未配置', st.pixellab.msg);
+    S.pl = st.pixellab;
+    if (S.gen.backend === 'pixellab') $('#backend-hint').textContent = backendHint('pixellab');
+    setChip('#st-poll', true, '', '免 key · 有限流');
+    return true;
+  } catch (e) {
+    S.status = null;
+    setChip('#st-comfy', false, '无法检测', '先恢复本地服务连接');
+    setChip('#st-pl', false, '无法检测', '先恢复本地服务连接');
+    return false;
+  }
+}
+function setChip(sel, ok, val, title) {
+  const c = $(sel);
+  if (!c) return;
+  c.classList.toggle('ok', !!ok);
+  c.classList.toggle('bad', !ok);
+  c.querySelector('.v').textContent = val || (ok ? '可用' : '不可用');
+  c.title = title || '';
+}
+
+/* ==================== 配置 ==================== */
+async function loadConfig() {
+  try {
+    S.cfg = (await api('/api/config', undefined, 'GET')).config;
+    $('#cfg-comfy').value = S.cfg.comfyui_url || '';
+    $('#cfg-pl').value = '';
+    $('#cfg-poll').value = S.cfg.pollinations_model || 'flux';
+  } catch (e) { /* 忽略 */ }
+}
+async function loadPalettes() {
+  const r = await api('/api/palettes', undefined, 'GET');
+  S.palettes = r.palettes;
+  fillPaletteSelect($('#sel-palette-gen'));
+  fillPaletteSelect($('#sel-code-pal'));
+  restoreGenPrefs();
+  buildStepsUI();
+}
+function fillPaletteSelect(sel) {
+  if (!sel) return;
+  sel.innerHTML = Object.entries(S.palettes).map(([k, v]) =>
+    '<option value="' + k + '">' + v.label + '</option>').join('');
+  if (S.palettes.endesga32) sel.value = 'endesga32';
+}
+async function loadModels() {
+  $('#btn-models-reload').disabled = true;
+  try {
+    const r = await api('/api/models', undefined, 'GET');
+    if (!r.ok || !r.checkpoints.length) throw new Error(r.msg || 'ComfyUI 没有返回底模列表');
+    S.models = { checkpoints: r.checkpoints, loras: r.loras };
+    const opt = list => list.map(n => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join('');
+    $('#sel-ckpt').innerHTML = opt(r.checkpoints);
+    const pl = r.loras.filter(n => /pixel|art|redmond|nEzha|nezha/i.test(n));
+    $('#sel-lora').innerHTML = '<option value="">（不使用）</option>' + opt(pl.length ? pl : r.loras);
+    $('#cfg-ckpt').innerHTML = opt(r.checkpoints);
+    $('#cfg-lora').innerHTML = '<option value="">（不使用）</option>' + opt(r.loras);
+    if (S.cfg.comfy_ckpt) trySel($('#sel-ckpt'), S.cfg.comfy_ckpt);
+    if (S.cfg.comfy_lora) { trySel($('#sel-lora'), S.cfg.comfy_lora); trySel($('#cfg-lora'), S.cfg.comfy_lora); }
+    restoreGenModelPrefs();
+    return true;
+  } catch (e) {
+    const msg = '读取失败：' + e.message;
+    $('#sel-ckpt').innerHTML = '<option value="">ComfyUI 未连接 · 点“重新连接”</option>';
+    $('#sel-lora').innerHTML = '<option value="">模型列表不可用</option>';
+    $('#sel-ckpt').title = msg; $('#sel-lora').title = msg;
+    return false;
+  } finally { $('#btn-models-reload').disabled = false; }
+}
+function trySel(sel, v) { if (sel) { const o = Array.from(sel.options).find(o => o.value === v); if (o) sel.value = v; } }
+
+/* ==================== 设置弹窗 ==================== */
+function openSettings() {
+  $('#cfg-comfy').value = S.cfg.comfyui_url || '';
+  $('#cfg-poll').value = S.cfg.pollinations_model || 'flux';
+  if (S.cfg.comfy_ckpt) trySel($('#cfg-ckpt'), S.cfg.comfy_ckpt);
+  if (S.cfg.comfy_lora) trySel($('#cfg-lora'), S.cfg.comfy_lora);
+  $('#mask-settings').classList.add('on');
+}
+async function saveSettings() {
+  const patch = {
+    comfyui_url: $('#cfg-comfy').value.trim() || 'http://127.0.0.1:8188',
+    pollinations_model: $('#cfg-poll').value.trim() || 'flux',
+    comfy_ckpt: $('#cfg-ckpt').value || S.cfg.comfy_ckpt,
+    comfy_lora: $('#cfg-lora').value || ''
+  };
+  const tok = $('#cfg-pl').value.trim();
+  if (tok) patch.pixellab_token = tok;
+  try {
+    await api('/api/config', patch);
+    $('#mask-settings').classList.remove('on');
+    toast('设置已保存');
+    refreshStatus();
+    loadConfig();
+    loadModels();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ==================== 选图弹窗 ==================== */
+async function openPicker(mode, multi) {
+  S.picker.mode = mode;
+  S.picker.multi = !!multi;
+  S.picker.picked = [];
+  $('#picker-title').textContent = mode === 'sheet' ? '选择帧（可多选）' : (mode === 'batch' ? '批量后处理（可多选）' : '选择图片');
+  $('#picker-hint').textContent = multi ? '点选可多选，选完点确认。' : '点选一张图。';
+  $('#mask-picker').classList.add('on');
+  const grid = $('#picker-grid');
+  grid.innerHTML = '<div class="loading-line"><span class="spin"></span>加载中…</div>';
+  try {
+    const r = await api('/api/assets', undefined, 'GET');
+    let items = r.items;
+    if (mode === 'gen') items = items.filter(i => i.group === 'gen' || i.group === 'out');
+    if (mode === 'batch') items = items.filter(i => ['gen','out','refs'].includes(i.group) && !/_x\d+\.png$/i.test(i.name));
+    if (mode === 'sheet') items = items.filter(i => !i.name.includes('_x') || i.group === 'gen');
+    if (!items.length) {
+      grid.innerHTML = '<div class="empty" style="grid-column:1/-1">没有可选图片。先在上面生成，或到素材库上传。</div>';
+      return;
+    }
+    grid.innerHTML = items.slice(0, 200).map(i =>
+      '<div class="lib-item" data-path="' + esc(i.path) + '" data-url="' + esc(i.url) + '" data-w="' + i.w + '" data-h="' + i.h + '">' +
+      '<img class="pix checker" src="' + esc(i.url) + '" loading="lazy" alt="">' +
+      '<div class="li"><div class="a">' + esc(i.name) + '</div><div class="b">' + i.w + '×' + i.h + '</div></div></div>').join('');
+    $$('#picker-grid .lib-item').forEach(n => {
+      n.onclick = () => {
+        if (S.picker.multi) {
+          n.classList.toggle('sel');
+          n.style.outline = n.classList.contains('sel') ? '2px solid #8df0a4' : 'none';
+        } else {
+          pickResult(n);
+        }
+      };
+    });
+    if (S.picker.multi) {
+      const ok = el('div', 'modal-f', '<button class="btn primary" id="pk-ok">确认加入</button>');
+      ok.style.cssText = 'grid-column:1/-1;border:none;padding:0';
+      ok.querySelector('#pk-ok').onclick = () => {
+        const picked = $$('#picker-grid .lib-item.sel').map(n => ({
+          path: n.dataset.path, url: n.dataset.url, w: +n.dataset.w, h: +n.dataset.h
+        }));
+        if (!picked.length) return toast('没有选中的图', true);
+        if (S.picker.mode === 'batch') setBatchItems(picked);
+        else addSheetFrames(picked);
+        $('#mask-picker').classList.remove('on');
+      };
+      grid.appendChild(ok);
+    }
+  } catch (e) {
+    grid.innerHTML = '<div class="empty" style="grid-column:1/-1">' + e.message + '</div>';
+  }
+}
+function pickResult(node) {
+  const item = { path: node.dataset.path, url: node.dataset.url, w: +node.dataset.w, h: +node.dataset.h };
+  $('#mask-picker').classList.remove('on');
+  if (S.picker.mode === 'proc') {
+    setProcSource(item.path, item.url, item.w, item.h);
+  } else if (S.picker.mode === 'sheet') {
+    addSheetFrames([item]);
+  }
+}
+/* ==================== 本地参数记忆 ==================== */
+const GEN_PREF_KEY = 'pixel-workbench.gen.v2';
+const GEN_PREF_IDS = ['in-prompt','in-negative','in-w','in-h','in-count','in-seed','in-steps','in-cfg','in-lora-w','sel-target','sel-palette-gen'];
+let restoringPrefs = false;
+function genPrefs() {
+  try { return JSON.parse(localStorage.getItem(GEN_PREF_KEY) || '{}'); } catch (e) { return {}; }
+}
+function saveGenPrefs() {
+  if (restoringPrefs) return;
+  const data = { backend: S.gen.backend, auto: S.gen.auto, fields: {} };
+  GEN_PREF_IDS.forEach(id => { const n = $('#' + id); if (n) data.fields[id] = n.value; });
+  ['sel-ckpt','sel-lora'].forEach(id => { const n = $('#' + id); if (n && n.value) data.fields[id] = n.value; });
+  try { localStorage.setItem(GEN_PREF_KEY, JSON.stringify(data)); } catch (e) { /* 隐私模式下忽略 */ }
+}
+function restoreGenPrefs() {
+  restoringPrefs = true;
+  const p = genPrefs();
+  Object.entries(p.fields || {}).forEach(([id, value]) => {
+    if (id === 'sel-ckpt' || id === 'sel-lora') return;
+    const n = $('#' + id); if (n && value != null) n.value = value;
+  });
+  if (p.backend && BACKEND_HINTS[p.backend]) setBackendUI(p.backend);
+  S.gen.auto = !!p.auto;
+  $('#sw-auto').classList.toggle('on', S.gen.auto);
+  $('#auto-params').style.display = S.gen.auto ? 'flex' : 'none';
+  [['#in-w','#w-v'],['#in-h','#h-v'],['#in-count','#cnt-v'],['#in-steps','#st-v'],['#in-cfg','#cfg-v'],['#in-lora-w','#lw-v']]
+    .forEach(([a,b]) => { if ($(a)) $(b).textContent = $(a).value; });
+  $('#prompt-len').textContent = $('#in-prompt').value.length;
+  restoringPrefs = false;
+}
+function restoreGenModelPrefs() {
+  const p = genPrefs();
+  if (p.fields) { trySel($('#sel-ckpt'), p.fields['sel-ckpt']); trySel($('#sel-lora'), p.fields['sel-lora']); }
+}
+
+/* ==================== 生成模块 ==================== */
+const BACKEND_HINTS = {
+  comfyui: '本地 ComfyUI：无限量、完全离线、可商用。需要 ComfyUI 在 8188 运行。',
+  pixellab: 'PixelLab：云端免费额度，支持透明底与角色 8 方向视图；需要在设置里填 Token。',
+  pollinations: 'Pollinations：免 key，单 IP 约 45 秒一张且带角标，适合打草稿后接后处理。',
+  pool: 'API 池：复用 studio 的密钥台账，按 usage_order 自动降级，失败换下一家。',
+  code: '纯代码：不走模型也不联网，几何图元程序化绘制 + 调色板量化，秒级出图、结果可复现。',
+  pixelmon: 'pixelmon：vendor 里的原生像素管线，SSD-1B + 像素 LoRA + 内置调色板，本机约 50 秒一张。'
+};
+
+function backendHint(b) {
+  let t = BACKEND_HINTS[b];
+  const pl = S.pl;
+  if (b === 'pixellab' && pl) {
+    if (!pl.ok) t = 'PixelLab：还没配置 Token，去「设置」里填一下。';
+    else if (pl.quota) t = 'PixelLab：额度剩余 ' + pl.quota.left + ' / ' + pl.quota.total + ' 次；支持透明底与角色 8 方向视图。';
+  }
+  if (b === 'pool' && S.pool) {
+    const n = (S.pool.providers || []).filter(p => p.usable).length;
+    const chain = (S.pool.chain || S.pool.usage_order || []).join(' → ');
+    t = 'API 池：' + (S.pool.exists ? n + ' 家可用，按台账顺序降级' : '没找到 art_apis.json 台账')
+      + (chain ? '（' + chain + '）' : '');
+  }
+  return t;
+}
+
+function setBackendUI(backend) {
+  S.gen.backend = backend;
+  $$('#seg-backend button').forEach(x => x.classList.toggle('on', x.dataset.b === backend));
+  $('#gen-mode').textContent = backend === 'comfyui' ? 'LOCAL'
+    : backend === 'pixellab' ? 'CLOUD' : backend === 'pool' ? 'POOL'
+    : backend === 'code' ? 'CODE' : backend === 'pixelmon' ? 'PX' : 'FREE';
+  $('#backend-hint').textContent = backendHint(backend);
+  $('#comfy-params').style.display = backend === 'comfyui' ? 'block' : 'none';
+  $('#pool-params').style.display = backend === 'pool' ? 'block' : 'none';
+  $('#code-params').style.display = backend === 'code' ? 'block' : 'none';
+  $('#px-params').style.display = backend === 'pixelmon' ? 'block' : 'none';
+  const animOn = $('#sw-px-anim') && $('#sw-px-anim').classList.contains('on');
+  if ($('#px-anim-params')) $('#px-anim-params').style.display = (backend === 'pixelmon' && animOn) ? 'block' : 'none';
+  $('#field-prompt').style.display = backend === 'code' ? 'none' : 'block';
+  $('#field-px-preset').style.display = backend === 'code' ? 'none' : 'block';
+  $('#field-negative').style.display = backend === 'code' ? 'none' : 'block';
+  $('#row-canvas').style.display = backend === 'code' ? 'none' : 'flex';
+}
+
+async function loadProviders() {
+  try {
+    S.pool = await api('/api/providers', undefined, 'GET');
+    const sel = $('#sel-provider');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="auto">自动降级（按台账顺序）</option>' +
+      (S.pool.providers || []).filter(p => p.usable).map(p =>
+        '<option value="' + p.id + '">' + p.id + ' · ' + (p.status || '') + '</option>').join('');
+    if (cur) sel.value = cur;
+    $('#pool-hint').textContent = (S.pool.fallback_rule || '失败按顺序顺延') +
+      '（台账：' + (S.pool.path || '—').split('\\').slice(-2).join('\\') + '）';
+    if (S.gen.backend === 'pool') $('#backend-hint').textContent = backendHint('pool');
+  } catch (e) { /* 台账缺失不算致命 */ }
+}
+
+async function loadPixelmonInfo() {
+  try {
+    const r = await api('/api/pixelmon', undefined, 'GET');
+    S.pixelmon = r;
+    const sel = $('#sel-px-pal');
+    sel.innerHTML = (r.palettes || []).map(p =>
+      '<option value="' + p.id + '">' + p.name + '</option>').join('') || '<option value="endesga32">ENDESGA-32</option>';
+    if (Array.from(sel.options).some(o => o.value === 'endesga32')) sel.value = 'endesga32';
+  } catch (e) {
+    $('#sel-px-pal').innerHTML = '<option value="endesga32">ENDESGA-32</option>';
+  }
+}
+
+async function loadCodeKinds() {
+  try {
+    const r = await api('/api/code/kinds', undefined, 'GET');
+    S.codeKinds = r;
+    const sel = $('#sel-code-kind');
+    const groups = {};
+    (r.chars || []).forEach(k => { (groups[k.cat || '其他'] = groups[k.cat || '其他'] || []).push(k); });
+    sel.innerHTML = Object.entries(groups).map(([c, list]) =>
+      '<optgroup label="' + c + '">' + list.map(k =>
+        '<option value="' + k.id + '">' + k.name + '（' + k.id + '）</option>').join('') + '</optgroup>').join('') +
+      '<optgroup label="地形块（可平铺）">' +
+      (r.tiles || []).map(k => '<option value="' + k.id + '">' + k.name + '（' + k.id + '）</option>').join('') +
+      '</optgroup>';
+  } catch (e) {
+    $('#sel-code-kind').innerHTML = '<option value="slime">史莱姆（slime）</option>';
+  }
+}
+
+async function loadPresets() {  try {
+    const r = await api('/api/presets', undefined, 'GET');
+    S.presets = r.presets || [];
+    window.__pxPresets = S.presets.length;
+    const sel = $('#sel-px-preset');
+    const cats = {};
+    S.presets.forEach(p => { (cats[p.category] = cats[p.category] || []).push(p); });
+    sel.innerHTML = '<option value="">不套用（自选提示词）</option>' +
+      Object.entries(cats).map(([c, list]) =>
+        '<optgroup label="' + c + '">' + list.map(p =>
+          '<option value="' + p.id + '">' + p.name + ' · ' + p.size + 'px</option>').join('') + '</optgroup>').join('');
+    $('#preset-count').textContent = S.presets.length + ' 个';
+  } catch (e) {
+    window.__pxPresetErr = String((e && e.message) || e);
+    $('#preset-count').textContent = 'ERR';
+    console.warn('presets 加载失败', e);
+  }
+}
+
+function applyPixelmonPreset(id) {
+  const p = (S.presets || []).find(x => x.id === id);
+  if (!p) return;
+  $('#in-prompt').value = p.prompt;
+  $('#in-negative').value = p.negative || $('#in-negative').value;
+  const tgt = $('#sel-target');
+  if (p.size && !Array.from(tgt.options).some(o => o.value === String(p.size))) {
+    tgt.insertAdjacentHTML('beforeend', '<option value="' + p.size + '">' + p.size + '×' + p.size + '</option>');
+  }
+  if (p.size) tgt.value = String(p.size);
+  if (p.palette) $('#sel-palette-gen').value = p.palette;
+  S.gen.auto = true;
+  $('#sw-auto').classList.toggle('on', true);
+  $('#auto-params').style.display = 'flex';
+  const st = procState();
+  st.snap = st.snap || {};
+  st.snap.enabled = !!p.snap;
+  st.snap.factor = '0';
+  st.quantize = st.quantize || {};
+  st.quantize.enabled = true;
+  st.quantize.mode = 'palette';
+  st.quantize.palette = p.palette || 'endesga32';
+  $('#in-prompt').dispatchEvent(new Event('input'));
+  toast('已套用预设：' + p.name + ' · ' + p.size + 'px · ' + p.palette);
+  buildStepsUI();
+  procRefresh();
+}
+
+function readGenParams() {
+  return {
+    backend: S.gen.backend,
+    prompt: $('#in-prompt').value.trim(),
+    negative: $('#in-negative').value.trim(),
+    width: +$('#in-w').value,
+    height: +$('#in-h').value,
+    count: +$('#in-count').value,
+    seed: +$('#in-seed').value,
+    steps: +$('#in-steps').value,
+    cfg: +$('#in-cfg').value,
+    ckpt: $('#sel-ckpt').value,
+    lora: $('#sel-lora').value,
+    lora_strength: +$('#in-lora-w').value,
+    auto_process: S.gen.auto && !['code', 'pixelmon'].includes(S.gen.backend),
+    provider: $('#sel-provider') ? $('#sel-provider').value : 'auto',
+    code_kind: $('#sel-code-kind') ? $('#sel-code-kind').value : 'slime',
+    code_size: $('#sel-code-size') ? +$('#sel-code-size').value : 64,
+    code_palette: $('#sel-code-pal') ? $('#sel-code-pal').value : 'endesga32',
+    code_outline: $('#sw-code-outline') ? $('#sw-code-outline').classList.contains('on') : true,
+    px_size: $('#sel-px-size') ? +$('#sel-px-size').value : 64,
+    px_palette: $('#sel-px-pal') ? $('#sel-px-pal').value : 'endesga32',
+    px_style: $('#sel-px-style') ? $('#sel-px-style').value : '',
+    px_anim: $('#sw-px-anim') ? $('#sw-px-anim').classList.contains('on') : false,
+    px_moves: $('#sel-px-moves') ? $('#sel-px-moves').value : 'walk,attack',
+    px_dirs: 4,
+    px_ref: $('#in-px-ref') ? $('#in-px-ref').value.trim() : '',
+    target_size: +$('#sel-target').value,
+    process_cfg: S.gen.auto ? {
+      size: +$('#sel-target').value,
+      quantize: { enabled: true, mode: 'palette', palette: $('#sel-palette-gen').value }
+    } : null
+  };
+}
+
+async function startGenerate(retry = false) {
+  if (S.gen.busy) return;
+  const p = retry && S.gen.lastParams ? S.gen.lastParams : readGenParams();
+  if (p.backend !== 'code' && !p.prompt && !(p.backend === 'pixelmon' && p.px_anim && p.px_ref)) return toast('先写提示词', true);
+  if (p.backend === 'comfyui' && (!S.status || !S.status.comfyui || !S.status.comfyui.ok)) {
+    await refreshStatus();
+    if (!S.status || !S.status.comfyui.ok) {
+      toast('ComfyUI 未连接：请先运行「启动全部.bat」，再点右上角「重新连接」', true);
+      if (S.status && S.status.comfyui) showServiceError('本地服务正常，但 ComfyUI 未连接（8188）');
+      return;
+    }
+  }
+  if (p.backend === 'comfyui' && !p.ckpt) return toast('底模列表为空，请连接 ComfyUI 后点“刷新”', true);
+  if (p.backend === 'pixelmon' && (!S.status || !S.status.comfyui || !S.status.comfyui.ok)) {
+    await refreshStatus();
+    if (!S.status || !S.status.comfyui || !S.status.comfyui.ok) {
+      toast('pixelmon 要借 ComfyUI 出图：先启动 ComfyUI（8188）再试', true);
+      return;
+    }
+  }
+  if (p.backend === 'pixellab' && !(S.status && S.status.pixellab && S.status.pixellab.ok)) {
+    return toast('PixelLab 还没有配置 Token，去「设置」里填一下', true);
+  }
+  S.gen.lastParams = p;
+  S.gen.pack = null;
+  if ($('#anim-pack')) $('#anim-pack').style.display = 'none';
+  if (p.backend !== 'code' && !/(single|one subject|one character|one object|one item|centered|居中|单个)/i.test(p.prompt)) {
+    toast('提示：写明"单个主体、居中、纯白背景"能明显减少生成成贴图阵列');
+  }
+  saveGenPrefs();
+  S.gen.busy = true;
+  S.gen.pollErrors = 0;
+  S.gen.maxWait = (p.backend === 'pixelmon' && p.px_anim) ? 70 * 60 * 1000 : 20 * 60 * 1000;
+  $('#btn-generate').disabled = true;
+  $('#btn-generate').innerHTML = p.px_anim ? '<span class="spin"></span> 四向动画生成中…' : '<span class="spin"></span> 生成中…';
+  $('#gen-job-actions').style.display = 'flex';
+  $('#btn-cancel-gen').style.display = 'block';
+  $('#btn-retry-gen').style.display = 'none';
+  $('#gen-prog').style.display = 'block';
+  $('#gen-prog').querySelector('i').style.width = '4%';
+  $('#gen-status').style.display = 'flex';
+  $('#gen-status').innerHTML = '<span class="spin"></span><span>已提交任务…</span>';
+
+  try {
+    const endpoint = (p.backend === 'pixelmon' && p.px_anim) ? '/api/sprite_anim' : '/api/generate';
+    const r = await api(endpoint, p);
+    S.gen.jobId = r.job_id;
+    pollJob(r.job_id);
+  } catch (e) {
+    finishGen(true);
+    toast(e.message, true);
+  }
+}
+
+async function cancelGenerate() {
+  if (!S.gen.jobId) return finishGen(false);
+  $('#btn-cancel-gen').disabled = true;
+  try {
+    await api('/api/cancel', { job_id: S.gen.jobId });
+    $('#gen-status').innerHTML = '<span class="spin"></span><span>正在取消，保留已生成图片…</span>';
+  } catch (e) { finishGen(true); toast(e.message, true); }
+  finally { $('#btn-cancel-gen').disabled = false; }
+}
+
+async function pollJob(jid) {
+  const t0 = Date.now();
+  while (S.gen.jobId === jid) {
+    await new Promise(r => setTimeout(r, 1300));
+    let j;
+    try {
+      j = (await api('/api/job?id=' + jid, undefined, 'GET')).job;
+      S.gen.pollErrors = 0;
+    } catch (e) {
+      S.gen.pollErrors++;
+      if (S.gen.pollErrors < 5) {
+        $('#gen-status').innerHTML = '<span class="spin"></span><span>连接中断，自动重试 ' + S.gen.pollErrors + '/5…</span>';
+        continue;
+      }
+      finishGen(true); toast('任务状态获取失败：' + e.message, true); return;
+    }
+    const total = j.total || 1;
+    const done = j.done || 0;
+    const pct = j.state === 'done' ? 100 : clamp(8 + (done / total) * 88, 4, 96);
+    $('#gen-prog').querySelector('i').style.width = pct + '%';
+    $('#gen-status').innerHTML = '<span class="spin"></span><span>' + esc(j.msg || '处理中…') + '</span>' +
+      (done ? '<span class="tag">' + done + '/' + total + '</span>' : '') +
+      '<span class="tag">' + ((Date.now() - t0) / 1000).toFixed(0) + 's</span>';
+
+    if (j.images && j.images.length && j.images.length !== S.gen.images.length) {
+      S.gen.images = j.images;
+      renderResults();
+    }
+    if (j.state === 'done') {
+      S.gen.images = j.images || [];
+      renderResults();
+      if (j.pack) showAnimPack(j.pack);
+      const bad = (j.images || []).some(i => i.process_error) || (j.failures || []).length;
+      finishGen(false);
+      toast(j.msg || ('生成完成：' + (j.images || []).length + ' 张'), !!bad);
+      loadAssets();
+      return;
+    }
+    if (j.state === 'cancelled') {
+      S.gen.images = j.images || S.gen.images;
+      renderResults(); finishGen(false); loadAssets();
+      toast('已取消；保留已生成的 ' + (S.gen.images.length || 0) + ' 张图');
+      return;
+    }
+    if (j.state === 'error') {
+      finishGen(true);
+      $('#gen-status').style.display = 'flex';
+      $('#gen-status').innerHTML = '<span style="color:var(--danger)">' + esc(j.error || '生成失败') + '</span>';
+      toast('生成失败：' + j.error, true);
+      return;
+    }
+    if (Date.now() - t0 > (S.gen.maxWait || 20 * 60 * 1000)) { finishGen(true); toast('等待超时，请到 ComfyUI 检查队列', true); return; }
+  }
+}
+
+function finishGen(showRetry) {
+  S.gen.busy = false;
+  S.gen.jobId = null;
+  $('#btn-generate').disabled = false;
+  $('#btn-generate').textContent = '开始生成';
+  $('#btn-cancel-gen').style.display = 'none';
+  $('#btn-retry-gen').style.display = showRetry ? 'block' : 'none';
+  $('#gen-job-actions').style.display = showRetry ? 'flex' : 'none';
+  if (!showRetry) $('#gen-status').style.display = 'none';
+  setTimeout(() => { $('#gen-prog').style.display = 'none'; }, 600);
+}
+
+function showAnimPack(pack) {
+  const box = $('#anim-pack');
+  if (!box || !pack) return;
+  S.gen.pack = pack;
+  box.style.display = 'block';
+  $('#anim-pack-dir').textContent = pack.dir || '';
+  const zipBtn = $('#btn-anim-zip');
+  const atlasBtn = $('#btn-anim-atlas');
+  zipBtn.onclick = () => downloadUrl(pack.zip_url, (pack.zip || 'sheets.zip').split('/').pop());
+  atlasBtn.onclick = () => window.open(pack.atlas_url, '_blank');
+}
+
+function renderResults() {
+  const grid = $('#res-grid');
+  const imgs = S.gen.images;
+  $('#res-empty').style.display = imgs.length ? 'none' : 'block';
+  $('#res-sub').textContent = imgs.length ? imgs.length + ' 张 · seed ' + imgs[0].seed + '~' + imgs[imgs.length - 1].seed : '尚无结果';
+  grid.innerHTML = imgs.map((it, i) => {
+    const proc = it.processed;
+    const show = proc ? proc.url : it.url;
+    const w = proc ? proc.w : it.w;
+    const h = proc ? proc.h : it.h;
+    return '<div class="card" data-i="' + i + '">' +
+      (it.role ? '<div class="badge">' + esc(it.role) + '</div>' : (proc ? '<div class="badge">已处理</div>' : '')) +
+      '<div class="thumb checker" data-act="view"><img class="pix" src="' + show + '" alt=""></div>' +
+      '<div class="meta"><span class="nm">' + w + '×' + h + '</span>' +
+      '<span class="tag">s:' + it.seed + '</span></div>' +
+      '<div class="acts">' +
+      '<button class="btn" data-act="proc">后处理</button>' +
+      '<button class="btn" data-act="sheet">精灵表</button>' +
+      '<button class="btn" data-act="dl">下载</button>' +
+      '</div></div>';
+  }).join('');
+  $$('#res-grid .card').forEach(c => {
+    const i = +c.dataset.i;
+    c.querySelectorAll('[data-act]').forEach(b => {
+      b.onclick = () => onCardAction(b.dataset.act, i);
+    });
+  });
+}
+
+function onCardAction(act, i) {
+  const it = S.gen.images[i];
+  if (!it) return;
+  const target = it.processed || it;
+  if (act === 'proc') {
+    setProcSource(target.path, target.url, target.w, target.h);
+    setView('proc');
+    toast('已送入后处理');
+  } else if (act === 'sheet') {
+    addSheetFrames([{ path: target.path, url: target.url, w: target.w, h: target.h }]);
+    setView('sheet');
+  } else if (act === 'dl') {
+    downloadUrl(target.url, target.path.split('/').pop());
+  } else if (act === 'view') {
+    window.open(target.url, '_blank');
+  }
+}
+
+async function downloadUrl(url, name) {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const blob = await r.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objectUrl; a.download = name || 'image.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 2000);
+  } catch (e) {
+    toast('下载失败：' + e.message, true);
+  }
+}
+/* ==================== 后处理模块 ==================== */
+const STEPS = [
+  { id: 'remove_bg', name: '去背景', on: true, fields: [
+    { k: 'mode', t: 'select', label: '模式', opts: [['isolate', '主体隔离（推荐）'], ['corners', '四角填充'], ['edge', '四边填充'], ['white', '纯白阈值'], ['chroma', '绿幕色键']] },
+    { k: 'tol', t: 'range', label: '容差', min: 6, max: 160, step: 1 }
+  ] },
+  { id: 'crop', name: '裁剪并居中', on: true, fields: [
+    { k: 'margin', t: 'range', label: '留边比例', min: 0, max: 0.3, step: 0.01 }
+  ] },
+  { id: 'snap', name: '像素网格吸附', on: false, fields: [
+    { k: 'factor', t: 'select', label: '网格', opts: [['0', '自动检测'], ['2', '2px 块'], ['3', '3px 块'], ['4', '4px 块'], ['6', '6px 块'], ['8', '8px 块']] }
+  ] },
+  { id: 'size', name: '缩放到目标尺寸', on: true, fields: [
+    { k: 'size', t: 'size', label: '长边像素' },
+    { k: 'resample', t: 'select', label: '降采样', opts: [['nearest', '最近邻（锐利）'], ['box', '区域平均'], ['lanczos', 'Lanczos（柔和）']] }
+  ] },
+  { id: 'quantize', name: '调色板量化', on: true, fields: [
+    { k: 'mode', t: 'select', label: '方式', opts: [['palette', '固定调色板'], ['median', '自适应 MedianCut']] },
+    { k: 'palette', t: 'palette', label: '调色板' }
+  ] },
+  { id: 'dither', name: '有序抖动', on: false, fields: [
+    { k: 'strength', t: 'range', label: '强度', min: 0, max: 1, step: 0.05 }
+  ] },
+  { id: 'clean', name: '去杂点', on: true, fields: [
+    { k: 'max_island', t: 'range', label: '孤立阈值', min: 0, max: 4, step: 1 }
+  ] },
+  { id: 'outline', name: '描边', on: false, fields: [
+    { k: 'color', t: 'color', label: '颜色' },
+    { k: 'width', t: 'range', label: '线宽', min: 1, max: 3, step: 1 }
+  ] },
+  { id: 'alpha_bin', name: 'Alpha 二值化', on: true, fields: [] }
+];
+
+const PROC_DEFAULT = {
+  remove_bg: { enabled: true, mode: 'isolate', tol: 90 },
+  crop: { enabled: true, margin: 0.06 },
+  snap: { enabled: false, factor: '0' },
+  size: { enabled: true, size: 64, resample: 'nearest' },
+  quantize: { enabled: true, mode: 'palette', palette: 'endesga32' },
+  dither: { enabled: false, strength: 0.45 },
+  clean: { enabled: true, max_island: 1 },
+  outline: { enabled: false, color: '#000000', width: 1 },
+  alpha_bin: { enabled: true }
+};
+
+function procState() {
+  if (!S.proc.cfg) {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem('pixel-workbench.proc.v2') || 'null'); } catch (e) { /* 忽略 */ }
+    const base = JSON.parse(JSON.stringify(PROC_DEFAULT));
+    if (saved && saved.size) {
+      // 旧版本存档可能缺少新增步骤（如 snap），逐键合并，缺失的用默认值补上
+      Object.keys(base).forEach(k => {
+        const b = base[k], v = saved[k];
+        if (b && typeof b === 'object' && !Array.isArray(b)) {
+          saved[k] = Object.assign({}, b, (v && typeof v === 'object') ? v : {});
+        } else if (v === undefined) {
+          saved[k] = b;
+        }
+      });
+    }
+    S.proc.cfg = (saved && saved.size) ? saved : base;
+  }
+  return S.proc.cfg;
+}
+
+function buildStepsUI() {
+  const st = procState();
+  const wrap = $('#steps');
+  wrap.innerHTML = '';
+  STEPS.forEach((step, idx) => {
+    const s = st[step.id] || {};
+    const box = el('div', 'step' + (s.enabled ? ' on' : ''));
+    box.dataset.id = step.id;
+    const head = el('div', 'sh',
+      '<div class="ck"></div><div class="tt">' + step.name + '</div>' +
+      '<div class="num">' + String(idx + 1).padStart(2, '0') + '</div>');
+    const body = el('div', 'sb');
+    step.fields.forEach(f => {
+      body.appendChild(buildField(step.id, f, s[f.k]));
+    });
+    head.onclick = (e) => {
+      if (e.target.closest('.sb')) return;
+      s.enabled = !s.enabled;
+      box.classList.toggle('on', s.enabled);
+      procRefresh();
+    };
+    box.appendChild(head);
+    box.appendChild(body);
+    wrap.appendChild(box);
+  });
+}
+
+function buildField(stepId, f, val) {
+  const st = procState();
+  const s = st[stepId] || (st[stepId] = {});
+  const box = el('div', 'field');
+  if (f.t === 'select') {
+    box.innerHTML = '<label>' + f.label + '</label><select>' +
+      f.opts.map(o => '<option value="' + o[0] + '"' + (s[f.k] === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
+      '</select>';
+    box.querySelector('select').onchange = e => { s[f.k] = e.target.value; procRefresh(); };
+  } else if (f.t === 'palette') {
+    box.innerHTML = '<label>' + f.label + '</label><select>' +
+      Object.entries(S.palettes).map(([k, v]) =>
+        '<option value="' + k + '"' + (s[f.k] === k ? ' selected' : '') + '>' + v.label + '</option>').join('') +
+      '</select>';
+    box.querySelector('select').onchange = e => { s[f.k] = e.target.value; procRefresh(); };
+  } else if (f.t === 'range') {
+    const v = s[f.k] != null ? s[f.k] : f.min;
+    box.innerHTML = '<label>' + f.label + ' <span class="val">' + v + '</span></label>' +
+      '<input type="range" min="' + f.min + '" max="' + f.max + '" step="' + f.step + '" value="' + v + '">';
+    const inp = box.querySelector('input');
+    inp.oninput = e => {
+      const nv = parseFloat(e.target.value);
+      s[f.k] = nv;
+      box.querySelector('.val').textContent = nv;
+      procRefresh();
+    };
+  } else if (f.t === 'size') {
+    const sizes = [16, 24, 32, 48, 64, 96, 128, 192];
+    box.innerHTML = '<label>' + f.label + '</label><select>' +
+      sizes.map(n => '<option value="' + n + '"' + (s[f.k] === n ? ' selected' : '') + '>' + n + '×' + n + '</option>').join('') +
+      '</select>';
+    box.querySelector('select').onchange = e => { s[f.k] = +e.target.value; procRefresh(); };
+  } else if (f.t === 'color') {
+    box.innerHTML = '<label>' + f.label + '</label><input type="color" value="' + (s[f.k] || '#000000') + '">';
+    box.querySelector('input').oninput = e => { s[f.k] = e.target.value; procRefresh(); };
+  }
+  return box;
+}
+
+function readProcCfg() {
+  const st = procState();
+  return {
+    remove_bg: {
+      enabled: !!st.remove_bg.enabled,
+      mode: st.remove_bg.mode,
+      tol: +st.remove_bg.tol,
+      local_tol: 16, max_dist: 170
+    },
+    crop: { enabled: !!st.crop.enabled, square: true, margin: +st.crop.margin, pad: 0 },
+    snap: { enabled: !!st.snap.enabled, factor: st.snap.factor || '0' },
+    size: st.size.enabled ? +st.size.size : 0,
+    resample: st.size.resample || 'nearest',
+    quantize: { enabled: !!st.quantize.enabled, mode: st.quantize.mode, palette: st.quantize.palette },
+    dither: { enabled: !!st.dither.enabled, strength: +st.dither.strength },
+    clean: { enabled: !!st.clean.enabled, max_island: +st.clean.max_island },
+    outline: { enabled: !!st.outline.enabled, color: st.outline.color, width: +st.outline.width },
+    alpha_bin: !!st.alpha_bin.enabled
+  };
+}
+
+function setProcSource(path, url, w, h) {
+  S.proc.reqSeq++;
+  S.proc.src = path;
+  S.proc.srcInfo = { path, url, w, h };
+  S.proc.lastSaved = null;
+  S.proc.showRaw = false;
+  $('#btn-compare').textContent = '查看原图';
+  $('#src-info').style.display = 'flex';
+  $('#src-thumb').src = url;
+  $('#src-name').textContent = path.split('/').pop();
+  $('#src-dim').textContent = w + '×' + h + ' px';
+  procRefresh();
+}
+
+let procTimer = null;
+function procRefresh() {
+  clearTimeout(procTimer);
+  try { localStorage.setItem('pixel-workbench.proc.v2', JSON.stringify(procState())); } catch (e) { /* 忽略 */ }
+  procTimer = setTimeout(doProcRefresh, 380);
+}
+
+async function doProcRefresh() {
+  if (!S.proc.src) return;
+  const seq = ++S.proc.reqSeq;
+  const cfg = readProcCfg();
+  const size = cfg.size || 64;
+  const scale = clamp(Math.round(288 / size), 1, 16);
+  if (S.proc.showRaw) {
+    $('#stage').innerHTML = '<img class="pix" src="' + S.proc.srcInfo.url + '" alt="">' +
+      '<div class="tagfloat">原图 ' + S.proc.srcInfo.w + '×' + S.proc.srcInfo.h + '</div>';
+    return;
+  }
+  const stage = $('#stage');
+  if (!stage.querySelector('img')) stage.innerHTML = '<div class="ph" id="stage-ph">处理中…</div>';
+  try {
+    const r = await api('/api/process', { src: S.proc.src, cfg, scale, preview_only: true });
+    if (seq !== S.proc.reqSeq) return;
+    stage.innerHTML = '<img class="pix" src="' + r.preview_data + '" alt="">' +
+      '<div class="tagfloat">' + r.w + '×' + r.h + ' · ' + r.colors + ' 色</div>';
+    S.proc.preview = r.preview_data;
+    S.proc.info = { w: r.w, h: r.h, colors: r.colors };
+    $('#proc-colors').textContent = r.colors + ' 色';
+    $('#out-dim').textContent = r.w + '×' + r.h + ' → ' + (r.w * S.proc.scale) + '×' + (r.h * S.proc.scale) + ' px';
+  } catch (e) {
+    if (seq !== S.proc.reqSeq) return;
+    stage.innerHTML = '<div class="ph">处理失败：' + esc(e.message) + '</div>';
+  }
+}
+
+async function procSave() {
+  if (!S.proc.src) return toast('先选一张图', true);
+  try {
+    const r = await api('/api/process', { src: S.proc.src, cfg: readProcCfg(), scale: S.proc.scale, name: 'proc_' + Date.now().toString(36) });
+    toast('已保存：' + r.preview.path);
+    S.proc.lastSaved = r;
+    loadAssets();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function procDownload() {
+  if (!S.proc.src) return toast('先选一张图', true);
+  try {
+    const r = await api('/api/process', { src: S.proc.src, cfg: readProcCfg(), scale: S.proc.scale, name: 'dl_' + Date.now().toString(36) });
+    downloadUrl(r.preview.url, r.preview.path.split('/').pop());
+    toast('已开始下载');
+  } catch (e) { toast(e.message, true); }
+}
+
+function applyPreset(key) {
+  const cfg = JSON.parse(JSON.stringify(PROC_DEFAULT));
+  if (key === '16bit') { cfg.size.size = 64; cfg.quantize.palette = 'endesga32'; cfg.outline.enabled = true; }
+  if (key === 'nx') { cfg.size.size = 32; cfg.quantize.palette = 'pico8'; cfg.dither.enabled = false; }
+  if (key === 'gb') { cfg.size.size = 48; cfg.quantize.palette = 'gameboy'; cfg.dither.enabled = true; cfg.dither.strength = 0.6; }
+  if (key === 'icon') { cfg.size.size = 32; cfg.quantize.palette = 'endesga32'; cfg.crop.margin = 0.12; cfg.outline.enabled = false; }
+  if (key === 'tile') {
+    cfg.size.size = 16; cfg.quantize.palette = 'pico8';
+    cfg.remove_bg.enabled = false; cfg.crop.enabled = false; cfg.clean.enabled = false;
+  }
+  if (!key) return;
+  S.proc.cfg = cfg;
+  buildStepsUI();
+  procRefresh();
+  toast('已应用预设');
+}
+/* ==================== 批量后处理 ==================== */
+function setBatchItems(items) {
+  S.batch.items = items.slice(0, 64);
+  $('#batch-count').textContent = S.batch.items.length + ' 张';
+  $('#btn-batch-start').disabled = !S.batch.items.length || S.batch.busy;
+  $('#batch-status').textContent = S.batch.items.length ? '已就绪，将输出到 assets/out。' : '尚未选择图片。';
+  $('#batch-open-lib').style.display = 'none';
+  renderBatchList();
+}
+function renderBatchList(job) {
+  const box = $('#batch-list');
+  const images = job && job.images || [];
+  const failures = job && job.failures || [];
+  if (!S.batch.items.length && !images.length && !failures.length) { box.style.display = 'none'; return; }
+  const lines = [];
+  S.batch.items.forEach(i => lines.push('<div class="batch-line"><span>○</span><span>' + esc(i.path.split('/').pop()) + '</span></div>'));
+  images.forEach(i => lines.push('<div class="batch-line"><span class="ok">✓</span><span>' + esc(i.path.split('/').pop()) + ' · ' + i.w + '×' + i.h + '</span></div>'));
+  failures.forEach(i => lines.push('<div class="batch-line"><span class="bad">×</span><span title="' + esc(i.error) + '">' + esc((i.source || '').split('/').pop()) + ' · 失败</span></div>'));
+  box.innerHTML = lines.join('');
+  box.style.display = 'block';
+  box.scrollTop = box.scrollHeight;
+}
+async function startBatch() {
+  if (S.batch.busy || !S.batch.items.length) return;
+  S.batch.busy = true;
+  $('#btn-batch-start').disabled = true;
+  $('#btn-batch-pick').disabled = true;
+  $('#btn-batch-cancel').style.display = 'block';
+  $('#batch-prog').style.display = 'block';
+  $('#batch-prog i').style.width = '3%';
+  $('#batch-status').textContent = '正在提交批处理…';
+  try {
+    const r = await api('/api/batch_process', {
+      sources: S.batch.items.map(i => i.path), cfg: readProcCfg(), scale: S.proc.scale
+    });
+    S.batch.jobId = r.job_id;
+    pollBatch(r.job_id);
+  } catch (e) { finishBatch(); toast(e.message, true); }
+}
+async function pollBatch(jid) {
+  let errors = 0;
+  while (S.batch.jobId === jid) {
+    await new Promise(r => setTimeout(r, 700));
+    try {
+      const j = (await api('/api/job?id=' + jid, undefined, 'GET')).job;
+      errors = 0;
+      $('#batch-status').textContent = j.msg || '处理中…';
+      $('#batch-prog i').style.width = clamp((j.done / Math.max(1, j.total)) * 100, 3, 100) + '%';
+      renderBatchList(j);
+      if (['done','error','cancelled'].includes(j.state)) {
+        finishBatch();
+        $('#btn-batch-open-lib').style.display = (j.images || []).length ? 'block' : 'none';
+        toast(j.msg || j.error || '批处理结束', j.state === 'error' || (j.failures || []).length > 0);
+        loadAssets();
+        return;
+      }
+    } catch (e) {
+      if (++errors >= 5) { finishBatch(); toast('批处理状态获取失败：' + e.message, true); return; }
+      $('#batch-status').textContent = '连接中断，正在重试…';
+    }
+  }
+}
+async function cancelBatch() {
+  if (!S.batch.jobId) return finishBatch();
+  try { await api('/api/cancel', { job_id: S.batch.jobId }); $('#batch-status').textContent = '正在取消…'; }
+  catch (e) { finishBatch(); toast(e.message, true); }
+}
+function finishBatch() {
+  S.batch.busy = false; S.batch.jobId = null;
+  $('#btn-batch-start').disabled = !S.batch.items.length;
+  $('#btn-batch-pick').disabled = false;
+  $('#btn-batch-cancel').style.display = 'none';
+  setTimeout(() => { $('#batch-prog').style.display = 'none'; }, 500);
+}
+/* ==================== 精灵表模块 ==================== */
+function addSheetFrames(list) {
+  list.forEach(f => { if (S.sheet.frames.length < 64) S.sheet.frames.push(f); });
+  S.sheet.autoCols = S.sheet.frames.length <= 4 ? S.sheet.frames.length : (S.sheet.cols || 4);
+  renderFrames();
+  startAnim();
+}
+
+function renderFrames() {
+  const wrap = $('#frames');
+  const fr = S.sheet.frames;
+  $('#sheet-count').textContent = fr.length + ' 帧';
+  $('#sheet-empty').style.display = fr.length ? 'none' : 'block';
+  wrap.innerHTML = fr.map((f, i) =>
+    '<div class="frame" data-i="' + i + '">' +
+    '<span class="fi">' + String(i).padStart(2, '0') + '</span>' +
+    '<span class="fx" data-a="del">×</span>' +
+    '<img class="pix checker" src="' + f.url + '" alt="">' +
+    '<div class="fm"><button data-a="up">◀</button><span style="font-size:9px;color:#5d6779">' + (f.w || '?') + '</span><button data-a="down">▶</button></div>' +
+    '</div>').join('');
+  $$('#frames .frame').forEach(node => {
+    const i = +node.dataset.i;
+    node.querySelectorAll('[data-a]').forEach(b => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const a = b.dataset.a;
+        if (a === 'del') S.sheet.frames.splice(i, 1);
+        if (a === 'up' && i > 0) { const t = S.sheet.frames[i - 1]; S.sheet.frames[i - 1] = S.sheet.frames[i]; S.sheet.frames[i] = t; }
+        if (a === 'down' && i < S.sheet.frames.length - 1) { const t = S.sheet.frames[i + 1]; S.sheet.frames[i + 1] = S.sheet.frames[i]; S.sheet.frames[i] = t; }
+        renderFrames(); startAnim();
+      };
+    });
+  });
+  updateGridInfo();
+  updateAnimRows();
+}
+
+function colsValue() {
+  if (S.sheet.autoCols) {
+    const n = S.sheet.frames.length || 1;
+    return Math.min(n, Math.max(1, Math.round(Math.sqrt(n))));
+  }
+  return S.sheet.cols;
+}
+
+function updateGridInfo() {
+  const n = S.sheet.frames.length;
+  const cols = colsValue();
+  const rows = n ? Math.ceil(n / cols) : 0;
+  $('#sheet-grid-info').textContent = n ? cols + '×' + rows : '—';
+  $('#cols-v').textContent = S.sheet.autoCols ? '自动(' + cols + ')' : cols;
+}
+
+function startAnim() {
+  clearInterval(S.sheet.timer);
+  const box = $('#anim-box');
+  const fr = S.sheet.frames;
+  if (!fr.length) { box.innerHTML = '<div style="color:#2b3a4d;font-size:12px">加入帧后自动播放</div>'; return; }
+  box.innerHTML = '<img class="pix" id="anim-img" src="' + fr[0].url + '" alt="">';
+  S.sheet.idx = 0;
+  S.sheet.timer = setInterval(() => {
+    if (!S.sheet.frames.length) return;
+    S.sheet.idx = (S.sheet.idx + 1) % S.sheet.frames.length;
+    const img = $('#anim-img');
+    if (img) img.src = S.sheet.frames[S.sheet.idx].url;
+  }, Math.max(40, 1000 / S.sheet.fps));
+}
+
+function updateAnimRows() {
+  const box = $('#anim-rows');
+  const n = S.sheet.frames.length;
+  if (!n) { box.innerHTML = '<div class="hint">加入帧后可设置每行动作名。</div>'; return; }
+  const rows = Math.ceil(n / colsValue());
+  let html = '';
+  for (let r = 0; r < rows; r++) {
+    const name = S.sheet.animNames && S.sheet.animNames[r] ? S.sheet.animNames[r] : (r === 0 ? 'idle' : 'anim' + r);
+    html += '<div class="row"><div class="field"><label>第 ' + (r + 1) + ' 行</label>' +
+      '<input type="text" class="anim-name" data-r="' + r + '" value="' + name + '"></div>' +
+      '<div class="field" style="flex:0 0 78px"><label>帧率</label>' +
+      '<input type="number" class="anim-fps" data-r="' + r + '" value="' + (S.sheet.fps) + '" min="1" max="30"></div></div>';
+  }
+  box.innerHTML = html;
+  $$('#anim-rows .anim-name').forEach(i => i.oninput = e => {
+    S.sheet.animNames = S.sheet.animNames || {};
+    S.sheet.animNames[+e.target.dataset.r] = e.target.value;
+  });
+}
+
+async function buildSheet() {
+  if (!S.sheet.frames.length) return toast('先加入帧', true);
+  const cell = $('#sel-cell').value;
+  const payload = {
+    frames: S.sheet.frames.map(f => f.path),
+    cols: colsValue(),
+    pad: S.sheet.pad,
+    scale: S.sheet.scale,
+    name: 'sheet_' + Date.now().toString(36)
+  };
+  if (cell !== 'auto') payload.cell = [+cell, +cell];
+  const names = $$('#anim-rows .anim-name').map(i => i.value);
+  const fpsArr = $$('#anim-rows .anim-fps').map(i => +i.value);
+  payload.animations = names.map((n, i) => ({ name: n || ('anim' + i), fps: fpsArr[i] || S.sheet.fps, loop: true }));
+  const btn = $('#btn-sheet-build');
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 拼合中…';
+  try {
+    const r = await api('/api/sheet', payload);
+    S.sheet.result = r;
+    const pv = $('#sheet-preview');
+    pv.src = r.sheet.url; pv.style.display = 'block';
+    $('#sheet-preview-ph').style.display = 'none';
+    $('#btn-sheet-download').disabled = false;
+    $('#btn-sheet-atlas').disabled = false;
+    $('#sheet-result-hint').innerHTML = '已生成 ' + r.sheet.w + '×' + r.sheet.h + ' px<br>' + r.sheet.path;
+    toast('精灵表已生成');
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    btn.disabled = false; btn.textContent = '生成精灵表';
+  }
+}
+
+/* ==================== 素材库 ==================== */
+async function loadAssets() {
+  try {
+    const r = await api('/api/assets', undefined, 'GET');
+    S.lib.items = r.items;
+    $('#asset-count').textContent = r.items.length + ' 个素材';
+    renderLib();
+  } catch (e) {
+    $('#lib-sub').textContent = '读取失败：' + e.message;
+  }
+}
+
+function renderLib() {
+  const grid = $('#lib-grid');
+  const q = (S.lib.query || '').toLowerCase();
+  const items = S.lib.items.filter(i => (!S.lib.group || i.group === S.lib.group) && (!q || i.name.toLowerCase().includes(q)));
+  $('#lib-sub').textContent = items.length + ' / ' + S.lib.items.length + ' 个文件';
+  $('#lib-empty').style.display = items.length ? 'none' : 'block';
+  grid.innerHTML = items.slice(0, 300).map(i =>
+    '<div class="lib-item" data-path="' + esc(i.path) + '" data-url="' + esc(i.url) + '" data-w="' + i.w + '" data-h="' + i.h + '">' +
+    '<img class="pix checker" src="' + esc(i.url) + '" loading="lazy" alt="" title="点击送入后处理">' +
+    '<div class="li"><div class="a" title="' + esc(i.name) + '">' + esc(i.name) + '</div><div class="b">' + i.w + '×' + i.h + ' · ' + fmtSize(i.size) + '</div></div>' +
+    '<div class="lib-actions"><button class="btn" data-a="proc">处理</button><button class="btn" data-a="sheet">拼表</button>' +
+    '<button class="btn" data-a="dl">下载</button><button class="btn del" data-a="del">删除</button></div></div>').join('');
+  $$('#lib-grid .lib-item').forEach(n => {
+    const item = { path: n.dataset.path, url: n.dataset.url, w: +n.dataset.w, h: +n.dataset.h };
+    n.querySelector('img').onclick = () => { setProcSource(item.path, item.url, item.w, item.h); setView('proc'); };
+    n.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+      const a = b.dataset.a;
+      if (a === 'proc') { setProcSource(item.path, item.url, item.w, item.h); setView('proc'); }
+      if (a === 'sheet') { addSheetFrames([item]); setView('sheet'); }
+      if (a === 'dl') downloadUrl(item.url, item.path.split('/').pop());
+      if (a === 'del') {
+        if (!confirm('确定删除 ' + item.path.split('/').pop() + ' 吗？此操作不可撤销。')) return;
+        b.disabled = true;
+        try { await api('/api/delete', { path: item.path }); S.lib.items = S.lib.items.filter(x => x.path !== item.path); renderLib(); toast('已删除'); }
+        catch (e) { b.disabled = false; toast(e.message, true); }
+      }
+    });
+  });
+}
+
+async function uploadFile(file, dir) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = async () => {
+      try {
+        const r = await api('/api/upload', { data: fr.result, name: file.name.replace(/\.[^.]+$/, ''), dir: dir || 'refs' });
+        resolve(r);
+      } catch (e) { reject(e); }
+    };
+    fr.onerror = () => reject(new Error('读取文件失败'));
+    fr.readAsDataURL(file);
+  });
+}
+
+/* ==================== 资源导航 ==================== */
+const RESOURCES = [
+  { n: 'Kenney', u: 'https://kenney.nl/assets', l: 'CC0', lc: 'g', d: '上万份 2D/UI/音频，全部 CC0 可商用免署名，风格统一，做原型首选。' },
+  { n: 'itch.io 免费区', u: 'https://itch.io/game-assets/free', l: '按页', lc: 'b', d: '最大独立素材市场。筛 Pixel Art + Sprites 标签，许可每个页面自看。' },
+  { n: 'Pixel Frog', u: 'https://pixelfrog-assets.itch.io/', l: 'CC0', lc: 'g', d: 'Pixel Adventure / Tiny Swords 等，带完整动画的四向精灵表，质量很高。' },
+  { n: 'OpenGameArt', u: 'https://opengameart.org/', l: 'CC0/CC-BY', lc: 'b', d: '老牌社区库，可按许可过滤；LPC 角色素材的源头。' },
+  { n: 'LPC 角色生成器', u: 'https://sanderfrenken.github.io/Universal-LPC-Spritesheet-Character-Generator/', l: 'CC-BY-SA', lc: 'w', d: '在线拼装四方向行走/攻击角色精灵表，商用需署名作者。' },
+  { n: 'CraftPix 免费区', u: 'https://craftpix.net/freebies/', l: '站点许可', lc: 'w', d: '质量接近付费，可商用免署名，但禁止转售源文件、禁止用于训练 AI。' },
+  { n: 'GameArt2D', u: 'https://www.gameart2d.com/freebies.html', l: 'CC0', lc: 'g', d: '成套 CC0 2D 素材，平台跳跃类尤其多。' },
+  { n: 'game-icons.net', u: 'https://game-icons.net/', l: 'CC-BY 3.0', lc: 'b', d: '4000+ 技能/物品矢量图标，转 32px 像素图标很好用，需署名。' },
+  { n: '爱给网 像素专区', u: 'https://www.aigei.com/game2d/pixel/xiang_su/', l: '混合', lc: 'w', d: '国内检索方便；含游戏拆包资源，原型可用，商用前逐个确认授权。' },
+  { n: 'Pixelorama', u: 'https://pixelorama.org/', l: 'MIT', lc: 'g', d: '开源像素编辑器，带时间轴、tilemap 层和命令行批量导出。' },
+  { n: 'Image-to-Pixel', u: 'https://tezumie.github.io/Image-to-Pixel/', l: '开源', lc: 'g', d: '浏览器端批量转像素，16 种抖动、Lospec 调色板、导出 atlas。' },
+  { n: 'Lospec 调色板库', u: 'https://lospec.com/palette-list', l: '免费', lc: 'g', d: '上千套像素调色板，可导出 .gpl/.hex 喂给后处理。' }
+];
+
+function renderResources() {
+  $('#res-list').innerHTML = RESOURCES.map(r =>
+    '<div class="res-card"><div class="rc-h"><a href="' + r.u + '" target="_blank" rel="noopener">' + r.n + '</a>' +
+    '<span class="tag ' + r.lc + '">' + r.l + '</span></div>' +
+    '<div class="rc-d">' + r.d + '</div></div>').join('');
+}
+
+/* ==================== 初始化绑定 ==================== */
+function bindAll() {
+  $$('.nav-item').forEach(a => a.onclick = (e) => {
+    e.preventDefault();
+    setView(a.dataset.view);
+    history.replaceState(null, '', '#' + a.dataset.view);
+  });
+
+  $('#btn-settings').onclick = openSettings;
+  $('#btn-reconnect').onclick = reconnectAll;
+  $('#btn-alert-retry').onclick = () => {
+    // 不阻止默认行为：真实点击链接才会被浏览器认可为用户手势并调起 pwbench://
+    if (!S.boot.active) startAutoBoot();
+  };
+  $('#btn-models-reload').onclick = async () => { await refreshStatus(); const ok = await loadModels(); toast(ok ? '模型列表已刷新' : '仍无法读取模型，请检查 ComfyUI 与本地服务', !ok); };
+  $('#btn-save-settings').onclick = saveSettings;
+  $$('[data-close]').forEach(b => b.onclick = () => $('#' + b.dataset.close).classList.remove('on'));
+  $$('.mask').forEach(m => m.onclick = (e) => { if (e.target === m) m.classList.remove('on'); });
+
+  /* 生成 */
+  $$('#seg-backend button').forEach(b => b.onclick = () => {
+    setBackendUI(b.dataset.b);
+    saveGenPrefs();
+  });
+  $('#in-prompt').oninput = e => { $('#prompt-len').textContent = e.target.value.length; saveGenPrefs(); };
+  $$('.preset').forEach(p => p.onclick = () => {
+    const tpl = PRESETS[p.dataset.p];
+    if (!tpl) return;
+    $('#in-prompt').value = tpl;
+    $('#prompt-len').textContent = tpl.length;
+    saveGenPrefs();
+    toast('已填入「' + p.textContent + '」模板，把 { } 里的主体换掉即可');
+  });
+  [['#in-w', '#w-v'], ['#in-h', '#h-v'], ['#in-count', '#cnt-v'], ['#in-steps', '#st-v'],
+   ['#in-cfg', '#cfg-v'], ['#in-lora-w', '#lw-v']].forEach(([a, b]) => {
+    $(a).oninput = e => { $(b).textContent = e.target.value; saveGenPrefs(); };
+  });
+  ['#in-negative','#in-seed','#sel-target','#sel-palette-gen','#sel-ckpt','#sel-lora'].forEach(sel => {
+    $(sel).addEventListener('change', saveGenPrefs);
+  });
+  $('#sw-auto').onclick = () => {
+    S.gen.auto = !S.gen.auto;
+    $('#sw-auto').classList.toggle('on', S.gen.auto);
+    $('#auto-params').style.display = S.gen.auto ? 'flex' : 'none';
+    saveGenPrefs();
+  };
+  $('#sw-code-outline').onclick = () => {
+    $('#sw-code-outline').classList.toggle('on');
+  };
+  $('#sw-px-anim').onclick = () => {
+    $('#sw-px-anim').classList.toggle('on');
+    setBackendUI(S.gen.backend);
+    saveGenPrefs();
+  };
+  $('#btn-generate').onclick = () => startGenerate(false);
+  $('#btn-cancel-gen').onclick = cancelGenerate;
+  $('#btn-retry-gen').onclick = () => startGenerate(true);
+  $('#btn-clear-res').onclick = () => { S.gen.images = []; renderResults(); toast('已清空列表（文件仍在素材库）'); };
+  $('#btn-refresh-assets').onclick = () => { loadAssets(); toast('素材库已刷新'); };
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && S.view === 'gen') startGenerate(false);
+  });
+
+  /* 后处理 */
+  $('#btn-proc-reset').onclick = () => { S.proc.cfg = JSON.parse(JSON.stringify(PROC_DEFAULT)); buildStepsUI(); procRefresh(); toast('已恢复默认'); };
+  $('#in-scale').oninput = e => {
+    S.proc.scale = +e.target.value;
+    $('#scale-v').textContent = S.proc.scale + '×';
+    if (S.proc.info) $('#out-dim').textContent = S.proc.info.w + '×' + S.proc.info.h + ' → ' + (S.proc.info.w * S.proc.scale) + '×' + (S.proc.info.h * S.proc.scale) + ' px';
+  };
+  $('#btn-proc-save').onclick = procSave;
+  $('#btn-proc-download').onclick = procDownload;
+  $('#btn-batch-pick').onclick = () => openPicker('batch', true);
+  $('#btn-batch-start').onclick = startBatch;
+  $('#btn-batch-cancel').onclick = cancelBatch;
+  $('#btn-batch-open-lib').onclick = () => { S.lib.group = 'out'; $('#sel-lib-group').value = 'out'; setView('lib'); renderLib(); };
+  $('#btn-pick-gen').onclick = () => openPicker('gen', false);
+  $('#btn-pick-lib').onclick = () => openPicker('lib', false);
+  $('#btn-to-sheet').onclick = () => {
+    const saved = S.proc.lastSaved && S.proc.lastSaved.image;
+    const item = saved || S.proc.srcInfo;
+    if (!item) return toast('先选一张图', true);
+    addSheetFrames([item]); setView('sheet');
+    if (!saved) toast('加入的是原图；如需成品，请先点“保存到素材库”');
+  };
+  $('#btn-compare').onclick = () => {
+    S.proc.showRaw = !S.proc.showRaw;
+    $('#btn-compare').textContent = S.proc.showRaw ? '看处理结果' : '查看原图';
+    procRefresh();
+  };
+  $('#sel-preset').onchange = e => { applyPreset(e.target.value); e.target.value = ''; };
+  $('#sel-px-preset').onchange = e => { applyPixelmonPreset(e.target.value); e.target.value = ''; };
+  $('#drop').onclick = () => $('#file-input').click();
+  $('#file-input').onchange = async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const r = await uploadFile(f, 'refs');
+      setProcSource(r.path, r.url, r.w, r.h);
+      loadAssets();
+    } catch (err) { toast(err.message, true); }
+  };
+  const dz = $('#drop');
+  ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('over'); }));
+  dz.addEventListener('drop', async e => {
+    const f = e.dataTransfer.files[0];
+    if (!f) return;
+    try { const r = await uploadFile(f, 'refs'); setProcSource(r.path, r.url, r.w, r.h); loadAssets(); }
+    catch (err) { toast(err.message, true); }
+  });
+
+  /* 精灵表 */
+  $('#btn-sheet-add-gen').onclick = () => openPicker('gen', true);
+  $('#btn-sheet-add-lib').onclick = () => openPicker('sheet', true);
+  $('#btn-sheet-add-file').onclick = () => {
+    const inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+    inp.onchange = async () => {
+      const fs = Array.from(inp.files);
+      for (const f of fs) {
+        try { const r = await uploadFile(f, 'refs'); addSheetFrames([{ path: r.path, url: r.url, w: r.w, h: r.h }]); } catch (e) { toast(e.message, true); }
+      }
+      loadAssets();
+    };
+    inp.click();
+  };
+  $('#btn-sheet-clear').onclick = () => { S.sheet.frames = []; renderFrames(); startAnim(); };
+  $('#in-cols').oninput = e => { S.sheet.cols = +e.target.value; S.sheet.autoCols = false; updateGridInfo(); updateAnimRows(); };
+  $('#in-pad').oninput = e => { S.sheet.pad = +e.target.value; $('#pad-v').textContent = S.sheet.pad; };
+  $('#sel-cell').onchange = e => { S.sheet.cell = e.target.value; };
+  $('#in-fps').oninput = e => { S.sheet.fps = +e.target.value; $('#fps-v').textContent = S.sheet.fps + ' fps'; startAnim(); };
+  $('#in-sscale').oninput = e => { S.sheet.scale = +e.target.value; $('#sscale-v').textContent = S.sheet.scale + '×'; };
+  $('#btn-sheet-build').onclick = buildSheet;
+  $('#btn-sheet-download').onclick = () => { if (S.sheet.result) downloadUrl(S.sheet.result.sheet.url, S.sheet.result.sheet.path.split('/').pop()); };
+  $('#btn-sheet-atlas').onclick = () => { if (S.sheet.result) downloadUrl(S.sheet.result.atlas.url, S.sheet.result.atlas.path.split('/').pop()); };
+
+  /* 素材库 */
+  $('#btn-lib-refresh').onclick = () => { loadAssets(); toast('已刷新'); };
+  $('#btn-lib-upload').onclick = () => {
+    const inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+    inp.onchange = async () => {
+      for (const f of Array.from(inp.files)) {
+        try { await uploadFile(f, 'refs'); } catch (e) { toast(e.message, true); }
+      }
+      loadAssets();
+    };
+    inp.click();
+  };
+  $('#sel-lib-group').onchange = e => { S.lib.group = e.target.value; renderLib(); };
+  $('#lib-search').oninput = e => { S.lib.query = e.target.value.trim(); renderLib(); };
+}
+
+/* ==================== 启动 ==================== */
+async function reconnectAll() {
+  const buttons = [$('#btn-reconnect')];
+  buttons.forEach(b => b.disabled = true);
+  try {
+    if (S.boot.active) return false;
+    let ok = await refreshStatus();
+    if (!ok) {
+      // 服务没起来：先触发协议拉起，再进入轮询等待。
+      buttons.forEach(b => b.disabled = true);
+      ok = await startAutoBoot();
+      setChip('#st-server', true, '已连接', '');
+      return ok;
+    }
+    await loadConfig();
+    const results = await Promise.allSettled([loadPalettes(), loadModels(), loadAssets()]);
+    const modelsOk = results[1].status === 'fulfilled' && results[1].value;
+    toast(modelsOk ? '连接已恢复，模型与素材已刷新' : '本地服务已连接；ComfyUI 模型列表仍不可用', !modelsOk);
+    return modelsOk;
+  } finally { buttons.forEach(b => b.disabled = false); }
+}
+async function init() {
+  renderResources();
+  bindAll();
+  buildStepsUI();
+  restoreGenPrefs();
+  const hash = (location.hash || '#gen').slice(1);
+  setView(['gen', 'proc', 'sheet', 'lib'].includes(hash) ? hash : 'gen');
+
+  const serverOk = await refreshStatus();
+  if (serverOk) {
+    await loadConfig();
+    await Promise.allSettled([loadPalettes(), loadModels(), loadAssets(), loadPresets(), loadProviders(), loadCodeKinds(), loadPixelmonInfo()]);
+  } else {
+    $('#sel-ckpt').innerHTML = '<option value="">本地服务未启动</option>';
+    $('#sel-lora').innerHTML = '<option value="">正在自动启动服务…</option>';
+    await startAutoBoot();
+  }
+  $('#in-prompt').dispatchEvent(new Event('input'));
+  $('#prompt-len').textContent = $('#in-prompt').value.length;
+  setInterval(refreshStatus, 30000);
+  setInterval(() => { if (S.view === 'lib') loadAssets(); }, 30000);
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
+
+
+
+
+  </main>
+</div>
+
+</body>
+</html>

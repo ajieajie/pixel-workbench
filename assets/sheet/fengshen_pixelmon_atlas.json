@@ -1,0 +1,63 @@
+{
+  "name": "fengshen_infantry_pixelmon",
+  "cell": [
+    128,
+    128
+  ],
+  "source": "pixelmon sprite animation (local ComfyUI + SSD-1B + pixel_art_xl + controlnet-openpose-sdxl)",
+  "directions": {
+    "down": 0,
+    "left": 1,
+    "up": 2,
+    "right": 3
+  },
+  "sheets": {
+    "turnaround_4x1": {
+      "file": "fengshen_turnaround_4x1.png",
+      "cols": 4,
+      "rows": 1
+    },
+    "turnaround_2x2": {
+      "file": "fengshen_turnaround_2x2.png",
+      "cols": 2,
+      "rows": 2
+    },
+    "walk": {
+      "file": "fengshen_walk_6x1.png",
+      "cols": 6,
+      "rows": 1
+    },
+    "attack": {
+      "file": "fengshen_attack_6x1.png",
+      "cols": 6,
+      "rows": 1
+    },
+    "actions": {
+      "file": "fengshen_actions_6x2.png",
+      "cols": 6,
+      "rows": 2
+    }
+  },
+  "animations": {
+    "stand": {
+      "sheet": "turnaround_4x1",
+      "frames": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "walk": {
+      "sheet": "walk",
+      "frames": 6,
+      "fps": 8,
+      "loop": true
+    },
+    "attack": {
+      "sheet": "attack",
+      "frames": 6,
+      "fps": 10,
+      "loop": false
+    }
+  },
+  "facing": "top-down 3/4 view, character faces down/left/up/right",
+  "notes": "pixelmon painted front and back separately; the right-side view is mirrored for the left so the pair shares one armour design. Front/side/back are the same design family, not pixel-identical."
+}
