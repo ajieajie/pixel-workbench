@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import base64
+import csv
 import io
 import json
 import mimetypes
@@ -27,6 +28,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import webbrowser
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 
@@ -46,6 +48,17 @@ for sub in ("gen", "out", "sheet", "refs"):
 CONFIG_PATH = os.path.join(BASE, "config.json")
 HTML_NAME = "像素工作台.html"
 PORT = 8765
+
+
+def read_version():
+    try:
+        with open(os.path.join(BASE, "VERSION"), "r", encoding="utf-8") as f:
+            return f.read().strip() or "1.4.0"
+    except Exception:
+        return "1.4.0"
+
+
+VERSION = read_version()
 
 DEFAULT_CONFIG = {
     "comfyui_url": "http://127.0.0.1:8188",
@@ -178,6 +191,101 @@ def save_png(im, sub="out", name=None):
     return path
 
 
+def write_quality_report(image_path, q, cfg=None, src=None):
+    """与成品同名的 .quality.json，便于调参前后 diff。"""
+    rep = {"version": VERSION, "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+           "src": src, "cfg": cfg or {}, "quality": q}
+    rp = os.path.splitext(image_path)[0] + ".quality.json"
+    try:
+        with open(rp, "w", encoding="utf-8") as f:
+            json.dump(rep, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+    return rp
+
+
+def quality_batch_csv(rows):
+    """批量体检表落 CSV（UTF-8-SIG，Excel 直接开不转码）。"""
+    name = "quality_" + time.strftime("%Y%m%d_%H%M%S") + ".csv"
+    path = os.path.join(ASSET_DIR, "out", name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["文件", "结果", "尺寸", "用色", "越界", "半透明", "描边%", "网格", "空洞%", "警告"])
+        for r in rows:
+            q = r.get("rules") or {}
+            size = r.get("size") or [0, 0]
+            w.writerow([r.get("name") or r.get("src"), "PASS" if r.get("pass") else "FAIL",
+                        "%dx%d" % (size[0], size[1]), r.get("colors", ""),
+                        r.get("off_palette", ""), r.get("semi_alpha", ""),
+                        q.get("outline_ratio", ""), q.get("block_scale", ""),
+                        q.get("holes_pct", ""), "；".join(r.get("warnings") or [])])
+    return path
+
+
+# ------------------------------------------------------------------ 用量台账
+USAGE_PATH = os.path.join(ASSET_DIR, "out", "usage.json")
+USAGE_LOCK = threading.Lock()
+USAGE_MAX = 500
+BACKEND_LABEL = {
+    "comfyui": "ComfyUI 本地", "pixellab": "PixelLab", "pollinations": "Pollinations",
+    "pool": "API 池", "pixelmon": "PixelMon 本地", "code": "程序化绘制",
+    "rdflow": "RD Flow 64",
+}
+
+
+def usage_load():
+    try:
+        with open(USAGE_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and isinstance(data.get("records"), list):
+            return data
+    except Exception:
+        pass
+    return {"version": 1, "records": []}
+
+
+def usage_save(data):
+    os.makedirs(os.path.dirname(USAGE_PATH), exist_ok=True)
+    tmp = USAGE_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, USAGE_PATH)
+
+
+def usage_append(rec):
+    with USAGE_LOCK:
+        data = usage_load()
+        recs = data["records"]
+        recs.append(rec)
+        data["records"] = recs[-USAGE_MAX:]
+        usage_save(data)
+
+
+def usage_public():
+    recs = usage_load()["records"]
+    agg = {}
+    for r in recs:
+        k = r.get("backend") or "?"
+        a = agg.setdefault(k, {"backend": k, "label": BACKEND_LABEL.get(k, k),
+                               "calls": 0, "ok": 0, "fail": 0, "elapsed": 0.0})
+        a["calls"] += 1
+        a["ok"] += int(r.get("ok") or 0)
+        a["fail"] += int(r.get("fail") or 0)
+        a["elapsed"] += float(r.get("elapsed") or 0)
+    providers = []
+    for a in agg.values():
+        a["avg_elapsed"] = round(a["elapsed"] / max(1, a["calls"]), 2)
+        a.pop("elapsed", None)
+        providers.append(a)
+    providers.sort(key=lambda x: -x["calls"])
+    return {"ok": True, "total": len(recs),
+            "ok_count": sum(int(r.get("ok") or 0) for r in recs),
+            "fail_count": sum(int(r.get("fail") or 0) for r in recs),
+            "providers": providers, "recent": list(reversed(recs[-15:])),
+            "path": os.path.relpath(USAGE_PATH, BASE).replace("\\", "/")}
+
+
 def http_json(url, payload=None, headers=None, timeout=60, method=None):
     data = json.dumps(payload).encode() if payload is not None else None
     h = {"Content-Type": "application/json"}
@@ -274,10 +382,10 @@ def build_comfy_workflow(prompt, negative, width, height, seed, steps, cfg,
     return wf
 
 
-def comfy_generate(prompt, negative, width, height, seed, steps, cfg, ckpt, lora, ls, jid=None):
+def comfy_run(wf, jid=None, timeout=300, skip_preview=True):
+    """提交任意 API 工作流并轮询到出图；返回本地保存的图片路径列表。"""
     cfgroot = load_config()
     host = cfgroot["comfyui_url"].rstrip("/")
-    wf = build_comfy_workflow(prompt, negative, width, height, seed, steps, cfg, ckpt, lora, ls)
     with JOBS_LOCK:
         client_id = JOBS.get(jid, {}).get("client", uuid.uuid4().hex[:8]) if jid else uuid.uuid4().hex[:8]
     r = http_json(host + "/prompt", {"prompt": wf, "client_id": client_id}, timeout=30)
@@ -286,7 +394,7 @@ def comfy_generate(prompt, negative, width, height, seed, steps, cfg, ckpt, lora
         job_update(jid, prompt_id=pid, msg="已提交 ComfyUI，等待采样…")
 
     t0 = time.time()
-    while time.time() - t0 < 300:
+    while time.time() - t0 < timeout:
         if jid and job_cancelled(jid):
             raise InterruptedError("用户已取消生成")
         time.sleep(1.5)
@@ -297,18 +405,21 @@ def comfy_generate(prompt, negative, width, height, seed, steps, cfg, ckpt, lora
         if pid in h:
             outs = h[pid].get("outputs", {})
             imgs = [i for n in outs.values() for i in n.get("images", [])]
+            if skip_preview:
+                imgs = [i for i in imgs if "preview" not in (i.get("filename") or "").lower()]
             if not imgs:
                 if jid and job_cancelled(jid):
                     raise InterruptedError("用户已取消生成")
                 raise RuntimeError("生成结果为空")
-            first = imgs[0]
-            q = urllib.parse.urlencode({"filename": first["filename"],
-                                        "subfolder": first.get("subfolder", ""),
-                                        "type": first.get("type", "output")})
-            raw = http_bytes(host + "/view?" + q, timeout=60)
-            im = pipeline.open_image(raw)
-            p = save_png(im, "gen", "gen_" + time.strftime("%H%M%S") + "_" + uuid.uuid4().hex[:4])
-            return p
+            paths = []
+            for item in imgs:
+                q = urllib.parse.urlencode({"filename": item["filename"],
+                                            "subfolder": item.get("subfolder", ""),
+                                            "type": item.get("type", "output")})
+                raw = http_bytes(host + "/view?" + q, timeout=60)
+                im = pipeline.open_image(raw)
+                paths.append(save_png(im, "gen", "gen_" + time.strftime("%H%M%S") + "_" + uuid.uuid4().hex[:4]))
+            return paths
         if jid:
             queue = None
             try:
@@ -319,6 +430,109 @@ def comfy_generate(prompt, negative, width, height, seed, steps, cfg, ckpt, lora
                 running = len(queue.get("queue_running", []))
                 job_update(jid, msg="ComfyUI 生成中（队列 %d）…" % running)
     raise TimeoutError("ComfyUI 生成超时")
+
+
+def comfy_generate(prompt, negative, width, height, seed, steps, cfg, ckpt, lora, ls, jid=None):
+    wf = build_comfy_workflow(prompt, negative, width, height, seed, steps, cfg, ckpt, lora, ls)
+    return comfy_run(wf, jid)[0]
+
+
+# ------------------------------------------------------------------ RD Flow 64
+RD_WF_PATH = os.path.join(BASE, "workflows", "18-pixel-rdflow64.json")
+RD_CAPTION_TAIL = (" A single pixel art game sprite, full body, front view, centered, standing pose, "
+                   "plain transparent background, flat shading, one dark outline throughout, "
+                   "limited palette, crisp square pixels, no text, no frame, no extra characters.")
+
+
+def rdflow_caption(prompt):
+    p = (prompt or "").strip()
+    if not p:
+        return p
+    words = len(p.split())
+    return p if (len(p) >= 600 or words >= 80) else p + RD_CAPTION_TAIL
+
+
+def palette_hex_string(name):
+    """把调色板名转成 RD Flow 要的空格分隔 hex 串；未知名称按原串透传。"""
+    if name and "#" in name:
+        return name
+    pal = pipeline.PALETTES.get(name or "") or pipeline.PALETTES.get("endesga32") or {}
+    cols = list(pal.get("colors") or [])[:24]
+    return " ".join(c if c.startswith("#") else "#" + c for c in cols)
+
+
+def rdflow_node(wf):
+    for nid, node in wf.items():
+        if node.get("class_type") == "RDFlow64Generate":
+            return nid
+    return None
+
+
+def build_rdflow_workflow(prompt, palette="", seed=1, steps=16, guidance=4.0,
+                          batch_size=1, background="transparent"):
+    with open(RD_WF_PATH, "r", encoding="utf-8") as f:
+        wf = json.load(f)
+    rid = rdflow_node(wf)
+    if not rid:
+        raise RuntimeError("18 号工作流里找不到 RDFlow64Generate 节点")
+    inp = wf[rid]["inputs"]
+    inp["caption"] = rdflow_caption(prompt)
+    inp["seed"] = int(seed) & 0xFFFFFFFF
+    inp["steps"] = max(4, min(40, int(steps)))
+    inp["guidance"] = max(1.0, min(10.0, float(guidance)))
+    inp["batch_size"] = max(1, min(4, int(batch_size)))
+    inp["background"] = "transparent" if background == "transparent" else "opaque"
+    pal = palette_hex_string(palette)
+    if pal:
+        inp["palette"] = pal
+    return wf
+
+
+def rdflow_generate(prompt, palette, seed, steps, guidance, jid=None, background="transparent"):
+    wf = build_rdflow_workflow(prompt, palette, seed, steps, guidance, 1,
+                               background or "transparent")
+    return comfy_run(wf, jid, timeout=420, skip_preview=True)
+
+
+def rdflow_status():
+    cfgroot = load_config()
+    w = cfgroot.get("rdflow_weights") or ""
+    file_ok = bool(w and os.path.isfile(w))
+    node_ok, comfy_ok = False, False
+    try:
+        info = http_json(cfgroot["comfyui_url"].rstrip("/") + "/object_info/RDFlow64Generate", timeout=5)
+        comfy_ok = True
+        node_ok = isinstance(info, dict) and bool(info)
+    except Exception:
+        pass
+    gb = round(os.path.getsize(w) / 1024 ** 3, 2) if file_ok else 0
+    if not file_ok:
+        msg = "权重缺失：检查设置里的 rdflow_weights"
+    elif not comfy_ok:
+        msg = "权重 %.2fGB 就绪；ComfyUI 未连接" % gb
+    elif not node_ok:
+        msg = "权重 %.2fGB 就绪；节点未注册（重启 ComfyUI）" % gb
+    else:
+        msg = "权重 %.2fGB · 节点就绪" % gb
+    return {"ok": file_ok and node_ok, "file": file_ok, "node": node_ok,
+            "comfy": comfy_ok, "weights": w, "size_gb": gb, "msg": msg}
+
+
+def run_warmup(jid):
+    t0 = time.time()
+    try:
+        job_update(jid, msg="加载 RD Flow 权重并跑一张 4 步小图…")
+        wf = build_rdflow_workflow("pixel art slime monster, game sprite", "", 1, 4, 3.0, 1, "transparent")
+        paths = comfy_run(wf, jid, timeout=600, skip_preview=True)
+        for p in paths:
+            try:
+                os.remove(p)
+            except Exception:
+                pass
+        job_update(jid, state="done", msg="RD Flow 已预热，耗时 %.1fs，模型已常驻" % (time.time() - t0))
+    except Exception as e:
+        traceback.print_exc()
+        job_update(jid, state="error", error=str(e), msg=str(e))
 
 
 # ------------------------------------------------------------------ PixelLab
@@ -754,6 +968,12 @@ def run_sprite_anim(jid, req):
 
 # ------------------------------------------------------------------ 生成调度
 def run_generation(jid, req):
+    t0 = time.time()
+    backend = str(req.get("backend", "comfyui"))
+    provider = ""
+    prompt = str(req.get("prompt") or "").strip()
+    size = ""
+    results, failures = [], []
     try:
         backend = req.get("backend", "comfyui")
         prompt = req.get("prompt", "").strip()
@@ -766,6 +986,7 @@ def run_generation(jid, req):
             seed0 = np.random.randint(0, 2 ** 31 - 1)
         width = int(req.get("width", 512))
         height = int(req.get("height", 512))
+        size = "%dx%d" % (width, height)
         job_update(jid, total=count)
 
         cfgroot = load_config()
@@ -796,6 +1017,7 @@ def run_generation(jid, req):
                 elif backend == "pool":
                     im, used = pool_generate(prompt, max(width, height),
                                              req.get("provider") or "auto", jid)
+                    provider = used
                     p = save_png(im, "gen", "pool_" + time.strftime("%H%M%S") + "_" + uuid.uuid4().hex[:4])
                     job_update(jid, msg="API 池 %s 出图" % used)
                 elif backend == "code":
@@ -816,6 +1038,16 @@ def run_generation(jid, req):
                                            req.get("lora") or "pixel_art_xl.safetensors", jid,
                                            req.get("px_style"), req.get("px_opts"))
                     p = save_png(im, "gen", "px_" + time.strftime("%H%M%S") + "_" + uuid.uuid4().hex[:4])
+                elif backend == "rdflow":
+                    paths = rdflow_generate(prompt,
+                                            req.get("rdf_palette") or "endesga32",
+                                            seed,
+                                            req.get("rdf_steps") or 16,
+                                            req.get("rdf_guidance") or 4.0, jid,
+                                            req.get("rdf_bg") or "transparent")
+                    p = paths[0]
+                    im = pipeline.open_image(p)
+                    job_update(jid, msg="RD Flow 64 直出原生像素")
                 else:
                     raise ValueError("未知后端: " + backend)
 
@@ -856,6 +1088,19 @@ def run_generation(jid, req):
     except Exception as e:
         traceback.print_exc()
         job_update(jid, state="error", error=str(e), msg=str(e))
+    finally:
+        try:
+            out_size = ("%dx%d" % (results[0]["w"], results[0]["h"])) if results else size
+            usage_append({
+                "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "backend": backend, "provider": provider or "",
+                "prompt": prompt[:60], "size": out_size,
+                "count": len(results) + len(failures),
+                "ok": len(results), "fail": len(failures),
+                "elapsed": round(time.time() - t0, 2),
+            })
+        except Exception:
+            traceback.print_exc()
 
 
 def run_batch_process(jid, req):
@@ -974,6 +1219,9 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_file(idx)
                 return
 
+            if path in ("/使用手册.html", "/manual.html"):
+                return self.send_file(os.path.join(BASE, "使用手册.html"))
+
             if path.startswith("/api/"):
                 return self.handle_api_get(path, qs)
 
@@ -1012,6 +1260,7 @@ class Handler(BaseHTTPRequestHandler):
                             "comfyui": {"ok": comfy_ok, "msg": comfy_msg, "url": cfg["comfyui_url"]},
                             "pixellab": {"ok": bool(cfg.get("pixellab_token")),
                                          "msg": pl_msg, "quota": pl_quota},
+                            "rdflow": rdflow_status(),
                             "pollinations": {"ok": True, "msg": "免 key（有限流）"}})
             return
 
@@ -1077,6 +1326,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": True, "job": j})
             return
 
+        if path == "/api/usage":
+            self.send_json(usage_public())
+            return
+
         if path == "/api/assets":
             sub = (qs.get("dir") or [""])[0]
             root = safe_path(sub) if sub else ASSET_DIR
@@ -1114,6 +1367,12 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = self.read_body()
 
+            if path == "/api/usage/clear":
+                with USAGE_LOCK:
+                    usage_save({"version": 1, "records": []})
+                self.send_json({"ok": True})
+                return
+
             if path == "/api/config":
                 cfg = save_config(body or {})
                 self.send_json({"ok": True, "config": {k: v for k, v in cfg.items() if k != "pixellab_token"}})
@@ -1122,6 +1381,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/generate":
                 jid = new_job("generate", int(body.get("count", 1)))
                 threading.Thread(target=run_generation, args=(jid, body), daemon=True).start()
+                self.send_json({"ok": True, "job_id": jid})
+                return
+
+            if path == "/api/warmup":
+                jid = new_job("warmup", 1)
+                threading.Thread(target=run_warmup, args=(jid,), daemon=True).start()
                 self.send_json({"ok": True, "job_id": jid})
                 return
 
@@ -1150,6 +1415,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.api_quality(body)
                 return
 
+            if path == "/api/quality_batch":
+                self.api_quality_batch(body)
+                return
+
             if path == "/api/sheet":
                 self.api_sheet(body)
                 return
@@ -1171,8 +1440,10 @@ class Handler(BaseHTTPRequestHandler):
                 if body.get("scale", 1) and int(body["scale"]) > 1:
                     im = pipeline.upscale(im, int(body["scale"]))
                 p = save_png(im, body.get("dir", "out"), body.get("name"))
+                q = quality.check(im, body.get("palette"))
+                write_quality_report(p, q, None, src)
                 self.send_json({"ok": True, "path": os.path.relpath(p, BASE).replace("\\", "/"),
-                                "url": rel_url(p)})
+                                "url": rel_url(p), "quality": q})
                 return
 
             if path == "/api/delete":
@@ -1201,6 +1472,44 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": False, "error": str(e)}, 500)
 
     # ---------- 业务
+    def api_quality_batch(self, body):
+        """批量体检：一次判一批图，可选落 CSV。"""
+        items = body.get("items") or []
+        if not items:
+            raise ValueError("items 为空")
+        pal = body.get("palette") or None
+
+        def one(it):
+            if isinstance(it, dict):
+                src = it.get("src") or it.get("path")
+                name = it.get("name") or os.path.basename(str(src or ""))
+                palette = it.get("palette") or pal
+            else:
+                src, name, palette = it, os.path.basename(str(it)), pal
+            try:
+                q = quality.check(load_any(src), palette)
+                return {"name": name, "src": src, "pass": bool(q["ok"]),
+                        "size": q["size"], "colors": q["colors"],
+                        "off_palette": q["off_palette"], "semi_alpha": q["semi_alpha"],
+                        "rules": {"outline_ratio": q["outline_ratio"], "block_scale": q["grid"],
+                                  "holes_pct": q["holes_pct"], "edge_touch": q["edge_touch"]},
+                        "warnings": q["warnings"]}
+            except Exception as e:
+                return {"name": name, "src": src, "pass": False,
+                        "warnings": ["读取失败: %s" % e]}
+
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            rows = list(ex.map(one, items[:200]))
+
+        passed = sum(1 for r in rows if r.get("pass"))
+        csv_info = None
+        if body.get("csv", True):
+            p = quality_batch_csv(rows)
+            csv_info = {"path": os.path.relpath(p, BASE).replace("\\", "/"),
+                        "url": rel_url(p), "name": os.path.basename(p)}
+        self.send_json({"ok": True, "count": len(rows), "passed": passed,
+                        "failed": len(rows) - passed, "rows": rows, "csv": csv_info})
+
     def api_quality(self, body):
         """质量门：对任意一张图跑指标与规则判定，不写盘。"""
         im = load_any(body.get("src"))
@@ -1214,6 +1523,11 @@ class Handler(BaseHTTPRequestHandler):
         cfg = body.get("cfg") or {}
         out = pipeline.process(im, cfg)
         q = quality.check(out, (cfg.get("quantize") or {}).get("palette"))
+        if not body.get("preview_only") and not q["ok"] and not body.get("force"):
+            self.send_json({"ok": False,
+                            "error": "质量门有 %d 项待修" % len(q["warnings"]),
+                            "quality": q}, 409)
+            return
         scale = int(body.get("scale", 8) or 8)
         preview = pipeline.upscale(out, scale) if scale > 1 else out
 
@@ -1231,6 +1545,7 @@ class Handler(BaseHTTPRequestHandler):
         name = body.get("name") or ("proc_" + time.strftime("%H%M%S") + "_" + uuid.uuid4().hex[:3])
         p1x = save_png(out, body.get("dir", "out"), name + "_1x")
         pprev = save_png(preview, body.get("dir", "out"), name + "_x%d" % scale) if scale > 1 else p1x
+        write_quality_report(p1x, q, cfg, body.get("src"))
 
         self.send_json({"ok": True,
                         "image": {"path": os.path.relpath(p1x, BASE).replace("\\", "/"),
@@ -1247,11 +1562,25 @@ class Handler(BaseHTTPRequestHandler):
             frames.append(load_any(f))
         if not frames:
             raise ValueError("没有帧")
+        if not body.get("force"):
+            bad = []
+            for i, im in enumerate(frames):
+                q = quality.check(im, body.get("palette"))
+                if q["semi_alpha"] > 0 or q["grid"] > 1:
+                    bad.append({"index": i, "warnings": q["warnings"]})
+            if bad:
+                self.send_json({"ok": False,
+                                "error": "有 %d 帧含半透明或放大图，确认后可强制拼表" % len(bad),
+                                "bad_frames": bad}, 400)
+                return
         cols = int(body.get("cols") or 0) or None
         cell = body.get("cell")
         cell = (int(cell[0]), int(cell[1])) if cell else None
         pad = int(body.get("pad", 0))
-        sheet, atlas = pipeline.make_sheet(frames, cols=cols, cell=cell, pad=pad)
+        labels = body.get("labels")
+        if labels is not None and not isinstance(labels, list):
+            labels = None
+        sheet, atlas = pipeline.make_sheet(frames, cols=cols, cell=cell, pad=pad, labels=labels)
 
         # 动画分组（按行）
         anims = body.get("animations") or []
@@ -1282,16 +1611,40 @@ class Handler(BaseHTTPRequestHandler):
         name = body.get("name") or ("sheet_" + time.strftime("%H%M%S"))
         p = save_png(sheet, "sheet", name)
         if scale > 1:
+            # atlas 坐标必须跟实际 PNG 对齐，否则引擎取帧会错位
             atlas["meta"]["scale"] = scale
-        ap = os.path.join(ASSET_DIR, "sheet", os.path.splitext(os.path.basename(p))[0] + ".json")
+            atlas["meta"]["size"] = {"w": atlas["meta"]["size"]["w"] * scale,
+                                     "h": atlas["meta"]["size"]["h"] * scale}
+            atlas["meta"]["cell"] = {"w": atlas["meta"]["cell"]["w"] * scale,
+                                     "h": atlas["meta"]["cell"]["h"] * scale}
+            if atlas["meta"].get("label_h"):
+                atlas["meta"]["label_h"] *= scale
+            for fr in atlas["frames"]:
+                fr["x"] *= scale; fr["y"] *= scale
+                fr["w"] *= scale; fr["h"] *= scale
+        stem = os.path.splitext(os.path.basename(p))[0]
+        ap = os.path.join(ASSET_DIR, "sheet", stem + ".json")
         with open(ap, "w", encoding="utf-8") as f:
             json.dump(atlas, f, ensure_ascii=False, indent=2)
 
-        self.send_json({"ok": True,
+        fmt = str(body.get("format") or "godot").lower()
+        aseprite = None
+        if fmt in ("aseprite", "both"):
+            data = pipeline.to_aseprite_json(atlas, os.path.basename(p),
+                                             fps=body.get("fps") or 8,
+                                             version=VERSION, scale=1)
+            asp = os.path.join(ASSET_DIR, "sheet", stem + ".aseprite.json")
+            with open(asp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            aseprite = {"path": os.path.relpath(asp, BASE).replace("\\", "/"),
+                        "url": rel_url(asp), "frames": len(data["frames"])}
+
+        self.send_json({"ok": True, "format": fmt,
                         "sheet": {"path": os.path.relpath(p, BASE).replace("\\", "/"),
                                   "url": rel_url(p), "w": sheet.width, "h": sheet.height},
                         "atlas": {"path": os.path.relpath(ap, BASE).replace("\\", "/"),
                                   "url": rel_url(ap)},
+                        "aseprite": aseprite,
                         "meta": atlas["meta"]})
 
 

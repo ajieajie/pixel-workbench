@@ -143,6 +143,22 @@ select{cursor:pointer;appearance:none;background-image:linear-gradient(45deg,tra
 .empty{border:1px dashed var(--line2);border-radius:8px;padding:44px 20px;text-align:center;
   color:var(--dim2);font-size:12px;line-height:1.9}
 .empty .big{font-size:26px;color:#2c3a4c;display:block;margin-bottom:8px}
+/* API 用量台账 */
+.u-card{border:1px solid var(--line);border-radius:8px;background:#0f151e;padding:10px 12px}
+.u-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.u-head h3{font-size:13px;font-weight:600;margin:0}
+.u-head small{font-size:10.5px;color:var(--dim2)}
+.u-head .acts{margin-left:auto;display:flex;gap:6px}
+.u-sum{font-size:11px;color:var(--dim2);margin:6px 0 4px;line-height:1.6}
+.u-wrap{overflow:auto;max-height:190px;border:1px solid var(--line);border-radius:5px}
+.u-table{width:100%;border-collapse:collapse;font-size:10.5px;white-space:nowrap}
+.u-table th{position:sticky;top:0;background:#151d29;color:var(--dim2);font-weight:500;
+  text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
+.u-table td{padding:4px 8px;border-bottom:1px solid #18202c;color:var(--dim);font-family:var(--mono)}
+.u-table tr:last-child td{border-bottom:none}
+.u-table .pass{color:#8df0a4}
+.u-table .fail{color:#f08d8d}
+.u-empty{color:var(--dim2);text-align:center;padding:10px 0 !important;font-family:inherit !important}
 .progress{height:3px;background:#1a2230;border-radius:2px;overflow:hidden}
 .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8df0a4,#3ba5c9);transition:width .3s}
 .gen-stat{display:flex;gap:10px;font-size:11px;color:var(--dim2);font-family:var(--mono)}
@@ -279,6 +295,7 @@ select{cursor:pointer;appearance:none;background-image:linear-gradient(45deg,tra
     <div class="chip" id="st-poll"><i class="dot"></i>Pollinations <span class="v">—</span></div>
   </div>
   <button class="btn ghost sm" id="btn-reconnect">重新连接</button>
+  <a class="btn ghost sm" id="btn-manual" href="使用手册.html" target="_blank">使用手册</a>
   <button class="btn ghost sm" id="btn-settings">设置</button>
 </header>
 
@@ -320,6 +337,7 @@ select{cursor:pointer;appearance:none;background-image:linear-gradient(45deg,tra
             <button data-b="pool">API 池</button>
             <button data-b="code">纯代码</button>
             <button data-b="pixelmon">pixelmon</button>
+            <button data-b="rdflow">RD Flow</button>
           </div>
           <div class="hint" id="backend-hint">本地 ComfyUI：无限量、完全离线、可商用。首次需确保 ComfyUI 已启动。</div>
         </div>
@@ -496,6 +514,31 @@ select{cursor:pointer;appearance:none;background-image:linear-gradient(45deg,tra
           </div>
         </div>
 
+        <div id="rdflow-params" style="display:none">
+          <div class="row">
+            <div class="field"><label>步数 <span class="val" id="rdf-steps-v">16</span></label>
+              <input type="range" id="in-rdf-steps" min="4" max="32" step="1" value="16">
+            </div>
+            <div class="field"><label>Guidance <span class="val" id="rdf-guide-v">4</span></label>
+              <input type="range" id="in-rdf-guide" min="1" max="10" step="0.5" value="4">
+            </div>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <div class="field"><label>背景</label>
+              <select id="sel-rdf-bg">
+                <option value="transparent" selected>透明（游戏素材）</option>
+                <option value="opaque">不透明</option>
+              </select>
+            </div>
+            <div class="field"><label>调色板</label><select id="sel-rdf-pal"></select></div>
+          </div>
+          <div class="row" style="margin-top:8px;align-items:flex-end">
+            <div class="field"><label>输出</label><div class="hint" style="margin:2px 0 0">固定 64×64 原生 · 每个 seed 一张</div></div>
+            <div class="field" style="flex:0 0 96px"><button class="btn sm block" id="btn-rdf-warm" type="button">预热权重</button></div>
+          </div>
+          <div class="hint" id="rdf-hint" style="margin-top:6px">RD Flow 64 直出原生像素，短句会自动补长描述。首次约 25 秒/张，预热后更快；权重缺失时可一键降级到「本地」。</div>
+        </div>
+
         <div class="switch" id="sw-auto">
           <div><div class="t">生成后自动后处理</div><div class="s">自动抠底 + 缩到目标尺寸 + 统一调色板</div></div>
           <div class="toggle"></div>
@@ -537,6 +580,60 @@ select{cursor:pointer;appearance:none;background-image:linear-gradient(45deg,tra
           </div>
         </div>
         <div class="grid-res" id="res-grid"></div>
+
+        <div class="u-card" id="seed-card">
+          <div class="u-head">
+            <h3>多 seed 对比</h3>
+            <small>同描述跑多个种子，自动拼对比图</small>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <div class="field" style="flex:1"><label>种子（逗号分隔，最多 8 个）</label>
+              <input type="text" id="in-seed-list" value="20261202, 42, 8888, 2026">
+            </div>
+            <div class="field" style="flex:0 0 66px"><label>列数</label>
+              <select id="sel-seed-cols"><option>2</option><option value="4" selected>4</option></select>
+            </div>
+            <div class="field" style="flex:0 0 92px"><label>&nbsp;</label>
+              <button class="btn sm block primary" id="btn-seed-compare">跑对比</button>
+            </div>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <div class="field" style="flex:1"><label>通道</label>
+              <select id="sel-seed-backend">
+                <option value="rdflow" selected>RD Flow 64（原生）</option>
+                <option value="comfyui">本地 ComfyUI（通用）</option>
+              </select>
+            </div>
+            <div class="field" style="flex:1"><label>提示词（留空=用左侧）</label>
+              <textarea id="in-seed-prompt" style="min-height:54px" placeholder="留空则读取左侧提示词"></textarea>
+            </div>
+          </div>
+          <div class="hint" id="seed-state" style="margin-top:6px">按顺序跑（并发 2），全部结束后自动拼图；失败的种子会跳过。</div>
+          <div id="seed-preview-wrap" style="display:none;margin-top:8px">
+            <div class="checker" style="border:1px solid var(--line);border-radius:5px;padding:6px;display:inline-block">
+              <img id="seed-preview" class="pix" style="max-width:100%;max-height:280px;display:block">
+            </div>
+            <div class="row" style="margin-top:6px;align-items:center">
+              <div class="hint" id="seed-preview-hint" style="flex:1;margin:0"></div>
+              <button class="btn sm" id="btn-seed-download">下载对比图</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="u-card" id="usage-card">
+          <div class="u-head">
+            <h3>API 用量</h3>
+            <small>本机记录 · 不猜额度</small>
+            <div class="acts">
+              <button class="btn sm" id="btn-usage-refresh">刷新</button>
+              <button class="btn sm" id="btn-usage-clear">清空</button>
+            </div>
+          </div>
+          <div class="u-sum" id="usage-summary">还没有调用记录</div>
+          <div class="u-wrap"><table class="u-table" id="usage-table"></table></div>
+          <div class="u-wrap" id="usage-recent-wrap" style="margin-top:8px"><table class="u-table" id="usage-recent"></table></div>
+          <div class="hint" style="margin-top:6px">只统计本机经手工作台的调用次数与耗时；余额/点数以各平台后台为准，面板不编造额度。</div>
+        </div>
         <div id="anim-pack" style="display:none;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:#0d141d">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <b style="font-size:13px">四向动画包</b>
@@ -700,12 +797,22 @@ select{cursor:pointer;appearance:none;background-image:linear-gradient(45deg,tra
         <div class="p-title" style="margin-top:4px">每行动作</div>
         <div id="anim-rows" style="display:flex;flex-direction:column;gap:8px"></div>
 
+        <div class="field">
+          <label>导出格式</label>
+          <select id="sel-sheet-format">
+            <option value="godot" selected>Godot / Unity · atlas.json</option>
+            <option value="aseprite">Aseprite · 帧标签 JSON</option>
+            <option value="both">两者都导</option>
+          </select>
+        </div>
+
         <button class="btn primary block" id="btn-sheet-build">生成精灵表</button>
         <div class="row">
           <button class="btn block" id="btn-sheet-download" disabled>下载 PNG</button>
-          <button class="btn block" id="btn-sheet-atlas" disabled>atlas.json</button>
+          <button class="btn block" id="btn-sheet-atlas" disabled>下载 atlas.json</button>
         </div>
-        <div class="hint" id="sheet-result-hint">导出后此处显示保存路径。atlas 可直接给 Godot / Unity 用。</div>
+        <button class="btn block" id="btn-sheet-aseprite" disabled style="margin-top:6px">下载 Aseprite JSON</button>
+        <div class="hint" id="sheet-result-hint">导出后此处显示保存路径。atlas 可直接给 Godot / Unity 用；Aseprite JSON 含帧标签，可直接导入逐帧编辑。</div>
       </aside>
     </section>
 
@@ -946,7 +1053,12 @@ async function api(path, body, method = 'POST') {
   } finally { clearTimeout(timeout); }
   let j;
   try { j = await r.json(); } catch (e) { throw new Error('服务返回异常（HTTP ' + r.status + '，' + path + '）'); }
-  if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  if (!r.ok || !j.ok) {
+    const err = new Error(j.error || ('HTTP ' + r.status));
+    err.status = r.status;
+    err.data = j;
+    throw err;
+  }
   return normalizeUrls(j);
 }
 
@@ -1058,6 +1170,8 @@ async function loadPalettes() {
   S.palettes = r.palettes;
   fillPaletteSelect($('#sel-palette-gen'));
   fillPaletteSelect($('#sel-code-pal'));
+  fillPaletteSelect($('#sel-rdf-pal'));
+  if ($('#sel-rdf-pal') && S.palettes.fengshen) $('#sel-rdf-pal').value = 'fengshen';
   restoreGenPrefs();
   buildStepsUI();
 }
@@ -1183,7 +1297,7 @@ function pickResult(node) {
 }
 /* ==================== 本地参数记忆 ==================== */
 const GEN_PREF_KEY = 'pixel-workbench.gen.v2';
-const GEN_PREF_IDS = ['in-prompt','in-negative','in-w','in-h','in-count','in-seed','in-steps','in-cfg','in-lora-w','sel-target','sel-palette-gen'];
+const GEN_PREF_IDS = ['in-prompt','in-negative','in-w','in-h','in-count','in-seed','in-steps','in-cfg','in-lora-w','sel-target','sel-palette-gen','in-rdf-steps','in-rdf-guide','sel-rdf-pal','sel-rdf-bg'];
 let restoringPrefs = false;
 function genPrefs() {
   try { return JSON.parse(localStorage.getItem(GEN_PREF_KEY) || '{}'); } catch (e) { return {}; }
@@ -1206,7 +1320,7 @@ function restoreGenPrefs() {
   S.gen.auto = !!p.auto;
   $('#sw-auto').classList.toggle('on', S.gen.auto);
   $('#auto-params').style.display = S.gen.auto ? 'flex' : 'none';
-  [['#in-w','#w-v'],['#in-h','#h-v'],['#in-count','#cnt-v'],['#in-steps','#st-v'],['#in-cfg','#cfg-v'],['#in-lora-w','#lw-v']]
+  [['#in-w','#w-v'],['#in-h','#h-v'],['#in-count','#cnt-v'],['#in-steps','#st-v'],['#in-cfg','#cfg-v'],['#in-lora-w','#lw-v'],['#in-rdf-steps','#rdf-steps-v'],['#in-rdf-guide','#rdf-guide-v']]
     .forEach(([a,b]) => { if ($(a)) $(b).textContent = $(a).value; });
   $('#prompt-len').textContent = $('#in-prompt').value.length;
   restoringPrefs = false;
@@ -1223,7 +1337,8 @@ const BACKEND_HINTS = {
   pollinations: 'Pollinations：免 key，单 IP 约 45 秒一张且带角标，适合打草稿后接后处理。',
   pool: 'API 池：复用 studio 的密钥台账，按 usage_order 自动降级，失败换下一家。',
   code: '纯代码：不走模型也不联网，几何图元程序化绘制 + 调色板量化，秒级出图、结果可复现。',
-  pixelmon: 'pixelmon：vendor 里的原生像素管线，SSD-1B + 像素 LoRA + 内置调色板，本机约 50 秒一张。'
+  pixelmon: 'pixelmon：vendor 里的原生像素管线，SSD-1B + 像素 LoRA + 内置调色板，本机约 50 秒一张。',
+  rdflow: 'RD Flow 64：Diffusion 直出 64×64 原生像素，锁封神 24 色 + 透明底；本机约 25 秒/张，需 ComfyUI 与 rd-flow-64 权重。'
 };
 
 function backendHint(b) {
@@ -1239,6 +1354,11 @@ function backendHint(b) {
     t = 'API 池：' + (S.pool.exists ? n + ' 家可用，按台账顺序降级' : '没找到 art_apis.json 台账')
       + (chain ? '（' + chain + '）' : '');
   }
+  if (b === 'rdflow' && S.status && S.status.rdflow) {
+    const r = S.status.rdflow;
+    t = 'RD Flow 64：' + r.msg;
+    if (!r.ok) t += '；生成时会提示降级到本地通用通道。';
+  }
   return t;
 }
 
@@ -1247,18 +1367,20 @@ function setBackendUI(backend) {
   $$('#seg-backend button').forEach(x => x.classList.toggle('on', x.dataset.b === backend));
   $('#gen-mode').textContent = backend === 'comfyui' ? 'LOCAL'
     : backend === 'pixellab' ? 'CLOUD' : backend === 'pool' ? 'POOL'
-    : backend === 'code' ? 'CODE' : backend === 'pixelmon' ? 'PX' : 'FREE';
+    : backend === 'code' ? 'CODE' : backend === 'pixelmon' ? 'PX'
+    : backend === 'rdflow' ? 'RD64' : 'FREE';
   $('#backend-hint').textContent = backendHint(backend);
   $('#comfy-params').style.display = backend === 'comfyui' ? 'block' : 'none';
+  $('#rdflow-params').style.display = backend === 'rdflow' ? 'block' : 'none';
   $('#pool-params').style.display = backend === 'pool' ? 'block' : 'none';
   $('#code-params').style.display = backend === 'code' ? 'block' : 'none';
   $('#px-params').style.display = backend === 'pixelmon' ? 'block' : 'none';
   const animOn = $('#sw-px-anim') && $('#sw-px-anim').classList.contains('on');
   if ($('#px-anim-params')) $('#px-anim-params').style.display = (backend === 'pixelmon' && animOn) ? 'block' : 'none';
   $('#field-prompt').style.display = backend === 'code' ? 'none' : 'block';
-  $('#field-px-preset').style.display = backend === 'code' ? 'none' : 'block';
-  $('#field-negative').style.display = backend === 'code' ? 'none' : 'block';
-  $('#row-canvas').style.display = backend === 'code' ? 'none' : 'flex';
+  $('#field-px-preset').style.display = ['code', 'rdflow'].includes(backend) ? 'none' : 'block';
+  $('#field-negative').style.display = ['code', 'rdflow'].includes(backend) ? 'none' : 'block';
+  $('#row-canvas').style.display = ['code', 'rdflow'].includes(backend) ? 'none' : 'flex';
 }
 
 async function loadProviders() {
@@ -1368,7 +1490,7 @@ function readGenParams() {
     ckpt: $('#sel-ckpt').value,
     lora: $('#sel-lora').value,
     lora_strength: +$('#in-lora-w').value,
-    auto_process: S.gen.auto && !['code', 'pixelmon'].includes(S.gen.backend),
+    auto_process: S.gen.auto && !['code', 'pixelmon', 'rdflow'].includes(S.gen.backend),
     provider: $('#sel-provider') ? $('#sel-provider').value : 'auto',
     code_kind: $('#sel-code-kind') ? $('#sel-code-kind').value : 'slime',
     code_size: $('#sel-code-size') ? +$('#sel-code-size').value : 64,
@@ -1393,6 +1515,10 @@ function readGenParams() {
     px_moves: $('#sel-px-moves') ? $('#sel-px-moves').value : 'walk,attack',
     px_dirs: 4,
     px_ref: $('#in-px-ref') ? $('#in-px-ref').value.trim() : '',
+    rdf_steps: $('#in-rdf-steps') ? +$('#in-rdf-steps').value : 16,
+    rdf_guidance: $('#in-rdf-guide') ? +$('#in-rdf-guide').value : 4,
+    rdf_palette: $('#sel-rdf-pal') ? $('#sel-rdf-pal').value : 'fengshen',
+    rdf_bg: $('#sel-rdf-bg') ? $('#sel-rdf-bg').value : 'transparent',
     target_size: +$('#sel-target').value,
     process_cfg: S.gen.auto ? {
       size: +$('#sel-target').value,
@@ -1419,6 +1545,24 @@ async function startGenerate(retry = false) {
     if (!S.status || !S.status.comfyui || !S.status.comfyui.ok) {
       toast('pixelmon 要借 ComfyUI 出图：先启动 ComfyUI（8188）再试', true);
       return;
+    }
+  }
+  if (p.backend === 'rdflow') {
+    if (!S.status || !S.status.comfyui || !S.status.comfyui.ok) {
+      await refreshStatus();
+      if (!S.status || !S.status.comfyui || !S.status.comfyui.ok) {
+        toast('RD Flow 要借 ComfyUI 出图：先启动 ComfyUI（8188）再试', true);
+        return;
+      }
+    }
+    const rdf = S.status && S.status.rdflow;
+    if (!rdf || !rdf.ok) {
+      const why = rdf ? rdf.msg : 'RD Flow 状态未知';
+      if (!confirm('RD Flow 不可用：' + why + '\n\n改用「本地」通用通道继续？')) return;
+      setBackendUI('comfyui');
+      p.backend = 'comfyui';
+      if (!p.ckpt) { toast('已切到本地，但底模为空：请刷新模型列表', true); return; }
+      toast('已降级到本地 ComfyUI 通用通道');
     }
   }
   if (p.backend === 'pixellab' && !(S.status && S.status.pixellab && S.status.pixellab.ok)) {
@@ -1501,6 +1645,7 @@ async function pollJob(jid) {
       finishGen(false);
       toast(j.msg || ('生成完成：' + (j.images || []).length + ' 张'), !!bad);
       loadAssets();
+      loadUsage();
       return;
     }
     if (j.state === 'cancelled') {
@@ -1514,6 +1659,7 @@ async function pollJob(jid) {
       $('#gen-status').style.display = 'flex';
       $('#gen-status').innerHTML = '<span style="color:var(--danger)">' + esc(j.error || '生成失败') + '</span>';
       toast('生成失败：' + j.error, true);
+      loadUsage();
       return;
     }
     if (Date.now() - t0 > (S.gen.maxWait || 20 * 60 * 1000)) { finishGen(true); toast('等待超时，请到 ComfyUI 检查队列', true); return; }
@@ -1571,6 +1717,169 @@ function renderResults() {
       b.onclick = () => onCardAction(b.dataset.act, i);
     });
   });
+}
+
+/* ---------------------------- API 用量台账 ---------------------------- */
+const USAGE_LABEL = {
+  comfyui: 'ComfyUI', pixellab: 'PixelLab', pollinations: 'Pollinations',
+  pool: 'API 池', pixelmon: 'PixelMon', code: '程序化', rdflow: 'RD Flow 64'
+};
+
+async function loadUsage() {
+  const sum = $('#usage-summary');
+  try {
+    const r = await api('/api/usage', undefined, 'GET');
+    const ps = r.providers || [];
+    $('#usage-table').innerHTML =
+      '<thead><tr><th>通道</th><th>调用</th><th>成功</th><th>失败</th><th>平均耗时</th></tr></thead><tbody>' +
+      (ps.length ? ps.map(p =>
+        '<tr><td>' + esc(p.label || USAGE_LABEL[p.backend] || p.backend) + '</td>' +
+        '<td>' + p.calls + '</td><td class="pass">' + p.ok + '</td>' +
+        '<td class="fail">' + p.fail + '</td><td>' + p.avg_elapsed + 's</td></tr>').join('')
+        : '<tr><td colspan="5" class="u-empty">还没有调用记录</td></tr>') + '</tbody>';
+    const recent = r.recent || [];
+    $('#usage-recent').innerHTML =
+      '<thead><tr><th>时间</th><th>通道</th><th>尺寸</th><th>耗时</th><th>结果</th></tr></thead><tbody>' +
+      (recent.length ? recent.map(x => {
+        const ok = +x.ok || 0, fail = +x.fail || 0;
+        const ts = String(x.ts || '').replace('T', ' ').slice(5, 16);
+        return '<tr><td>' + esc(ts) + '</td><td>' + esc(USAGE_LABEL[x.backend] || x.backend || '') + '</td>' +
+          '<td>' + esc(x.size || '—') + '</td><td>' + (x.elapsed || 0) + 's</td>' +
+          '<td class="' + (fail ? 'fail' : 'pass') + '">' + ok + '/' + (ok + fail) + '</td></tr>';
+      }).join('') : '<tr><td colspan="5" class="u-empty">还没有调用记录</td></tr>') + '</tbody>';
+    sum.textContent = '共 ' + r.total + ' 次任务 · 成功 ' + r.ok_count + ' 张 · 失败 ' + r.fail_count + ' 张 · 记录在 ' + r.path;
+  } catch (e) {
+    sum.textContent = '用量读取失败：' + e.message;
+  }
+}
+
+async function clearUsage() {
+  if (!confirm('清空本机的 API 调用记录？不影响各平台后台额度。')) return;
+  try {
+    await api('/api/usage/clear', {}, 'POST');
+    toast('已清空调用记录');
+    loadUsage();
+  } catch (e) { toast('清空失败：' + e.message, true); }
+}
+
+async function warmRD() {
+  const btn = $('#btn-rdf-warm');
+  if (!btn) return;
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = '预热中…';
+  try {
+    const r = await api('/api/warmup', {});
+    const t0 = Date.now();
+    let done = false;
+    while (!done && Date.now() - t0 < 15 * 60 * 1000) {
+      await new Promise(res => setTimeout(res, 1500));
+      const j = (await api('/api/job?id=' + r.job_id, undefined, 'GET')).job;
+      if (j.state === 'done') { toast(j.msg || 'RD Flow 已预热'); done = true; }
+      else if (j.state === 'error') { toast('预热失败：' + (j.error || '未知错误'), true); done = true; }
+      else btn.textContent = '预热中 ' + Math.round((Date.now() - t0) / 1000) + 's';
+    }
+    if (!done) toast('预热超时：去 ComfyUI 控制台看是否卡在加载权重', true);
+  } catch (e) {
+    toast('预热失败：' + e.message, true);
+  } finally {
+    btn.disabled = false; btn.textContent = old;
+  }
+}
+
+/* ---------------------------- 多 seed 对比 ---------------------------- */
+function parseSeeds(text) {
+  const out = [];
+  String(text || '').split(/[\s,;，；]+/).forEach(t => {
+    if (!t) return;
+    const n = Number(t);
+    if (Number.isFinite(n) && n >= 0) {
+      const v = Math.floor(n) >>> 0;
+      if (!out.includes(v)) out.push(v);
+    }
+  });
+  return out.slice(0, 8);
+}
+
+async function waitJobDone(jid, onTick) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < 12 * 60 * 1000) {
+    await new Promise(r => setTimeout(r, 1200));
+    let j;
+    try { j = (await api('/api/job?id=' + jid, undefined, 'GET')).job; } catch (e) { continue; }
+    if (onTick) onTick(j);
+    if (['done', 'error', 'cancelled'].includes(j.state)) return j;
+  }
+  throw new Error('任务超时');
+}
+
+async function seedCompare() {
+  const btn = $('#btn-seed-compare');
+  if (btn.disabled) return;
+  const seeds = parseSeeds($('#in-seed-list').value);
+  if (seeds.length < 2) return toast('至少填 2 个不同种子', true);
+  const base = readGenParams();
+  const backend = $('#sel-seed-backend').value;
+  const prompt = ($('#in-seed-prompt').value.trim() || base.prompt || '').trim();
+  if (!prompt) return toast('先写提示词（左侧或本卡片）', true);
+  if (backend === 'rdflow' && (!S.status || !S.status.rdflow || !S.status.rdflow.ok)) {
+    return toast('RD Flow 不可用：' + ((S.status && S.status.rdflow && S.status.rdflow.msg) || '状态未知'), true);
+  }
+  const st = $('#seed-state');
+  const cols = +$('#sel-seed-cols').value || 4;
+  const results = new Array(seeds.length).fill(null);
+  let next = 0, finished = 0;
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = '跑对比中…';
+
+  const one = async i => {
+    const body = Object.assign({}, base, {
+      backend, prompt, count: 1, seed: seeds[i], auto_process: false, process_cfg: null
+    });
+    const r = await api('/api/generate', body);
+    const j = await waitJobDone(r.job_id, jj => {
+      st.textContent = 'seed ' + seeds[i] + '：' + (jj.msg || jj.state);
+    });
+    if (j.state !== 'done' || !(j.images || []).length) throw new Error(j.error || '无图');
+    return j.images[0];
+  };
+  const worker = async () => {
+    while (true) {
+      const i = next++;
+      if (i >= seeds.length) return;
+      try { results[i] = await one(i); } catch (e) { results[i] = null; }
+      finished++;
+      st.textContent = '已完成 ' + finished + '/' + seeds.length + '（失败 ' + results.filter(x => !x).length + '）…';
+    }
+  };
+
+  try {
+    await Promise.all([worker(), worker()]);
+    const good = [], labels = [];
+    results.forEach((it, i) => { if (it) { good.push(it); labels.push('#' + seeds[i]); } });
+    if (!good.length) throw new Error('全部种子都失败');
+    st.textContent = '拼图中…';
+    const r = await api('/api/sheet', {
+      frames: good.map(x => x.path), cols, labels, scale: 1, pad: 2,
+      name: 'seedcmp_' + Date.now().toString(36)
+    });
+    $('#seed-preview').src = r.sheet.url;
+    $('#seed-preview-wrap').style.display = 'block';
+    $('#seed-preview-hint').innerHTML = '对比图 ' + r.sheet.w + '×' + r.sheet.h + ' px · ' + good.length + ' 个种子<br>' + r.sheet.path;
+    S.seedResult = r;
+    st.textContent = '完成：' + good.length + '/' + seeds.length + ' 个种子拼成对比图';
+    toast('对比图已生成');
+    loadUsage();
+  } catch (e) {
+    st.textContent = '失败：' + e.message;
+    toast('对比失败：' + e.message, true);
+  } finally {
+    btn.disabled = false; btn.textContent = old;
+  }
+}
+
+function downloadSeedSheet() {
+  if (!S.seedResult) return;
+  downloadUrl(S.seedResult.sheet.url, S.seedResult.sheet.path.split('/').pop());
 }
 
 function onCardAction(act, i) {
@@ -1828,8 +2137,17 @@ function renderQuality(q) {
 
 async function procSave() {
   if (!S.proc.src) return toast('先选一张图', true);
+  const body = { src: S.proc.src, cfg: readProcCfg(), scale: S.proc.scale, name: 'proc_' + Date.now().toString(36) };
   try {
-    const r = await api('/api/process', { src: S.proc.src, cfg: readProcCfg(), scale: S.proc.scale, name: 'proc_' + Date.now().toString(36) });
+    let r;
+    try {
+      r = await api('/api/process', body);
+    } catch (e) {
+      if (e.status !== 409 || !e.data || !e.data.quality) throw e;
+      const w = (e.data.quality.warnings || []).join('；');
+      if (!confirm('质量门：' + w + '\n\n仍要保存这张吗？')) return;
+      r = await api('/api/process', Object.assign({}, body, { force: true }));
+    }
     toast('已保存：' + r.preview.path);
     S.proc.lastSaved = r;
     loadAssets();
@@ -2031,6 +2349,8 @@ async function buildSheet() {
     cols: colsValue(),
     pad: S.sheet.pad,
     scale: S.sheet.scale,
+    format: $('#sel-sheet-format') ? $('#sel-sheet-format').value : 'godot',
+    fps: S.sheet.fps,
     name: 'sheet_' + Date.now().toString(36)
   };
   if (cell !== 'auto') payload.cell = [+cell, +cell];
@@ -2040,14 +2360,25 @@ async function buildSheet() {
   const btn = $('#btn-sheet-build');
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 拼合中…';
   try {
-    const r = await api('/api/sheet', payload);
+    let r;
+    try {
+      r = await api('/api/sheet', payload);
+    } catch (e) {
+      if (e.status !== 400 || !e.data || !e.data.bad_frames) throw e;
+      const detail = (e.data.bad_frames || []).slice(0, 5)
+        .map(b => '第 ' + (b.index + 1) + ' 帧：' + (b.warnings || []).join('、')).join('\n');
+      if (!confirm(e.message + '\n\n' + detail + '\n\n仍要强制拼表吗？')) return;
+      r = await api('/api/sheet', Object.assign({}, payload, { force: true }));
+    }
     S.sheet.result = r;
     const pv = $('#sheet-preview');
     pv.src = r.sheet.url; pv.style.display = 'block';
     $('#sheet-preview-ph').style.display = 'none';
     $('#btn-sheet-download').disabled = false;
     $('#btn-sheet-atlas').disabled = false;
-    $('#sheet-result-hint').innerHTML = '已生成 ' + r.sheet.w + '×' + r.sheet.h + ' px<br>' + r.sheet.path;
+    $('#btn-sheet-aseprite').disabled = !r.aseprite;
+    $('#sheet-result-hint').innerHTML = '已生成 ' + r.sheet.w + '×' + r.sheet.h + ' px<br>' + r.sheet.path +
+      (r.aseprite ? '<br>Aseprite：' + r.aseprite.path : '');
     toast('精灵表已生成');
   } catch (e) {
     toast(e.message, true);
@@ -2169,10 +2500,11 @@ function bindAll() {
     toast('已填入「' + p.textContent + '」模板，把 { } 里的主体换掉即可');
   });
   [['#in-w', '#w-v'], ['#in-h', '#h-v'], ['#in-count', '#cnt-v'], ['#in-steps', '#st-v'],
-   ['#in-cfg', '#cfg-v'], ['#in-lora-w', '#lw-v']].forEach(([a, b]) => {
+   ['#in-cfg', '#cfg-v'], ['#in-lora-w', '#lw-v'], ['#in-rdf-steps', '#rdf-steps-v'],
+   ['#in-rdf-guide', '#rdf-guide-v']].forEach(([a, b]) => {
     $(a).oninput = e => { $(b).textContent = e.target.value; saveGenPrefs(); };
   });
-  ['#in-negative','#in-seed','#sel-target','#sel-palette-gen','#sel-ckpt','#sel-lora'].forEach(sel => {
+  ['#in-negative','#in-seed','#sel-target','#sel-palette-gen','#sel-ckpt','#sel-lora','#sel-rdf-pal','#sel-rdf-bg'].forEach(sel => {
     $(sel).addEventListener('change', saveGenPrefs);
   });
   $('#sw-auto').onclick = () => {
@@ -2194,6 +2526,11 @@ function bindAll() {
   $('#btn-retry-gen').onclick = () => startGenerate(true);
   $('#btn-clear-res').onclick = () => { S.gen.images = []; renderResults(); toast('已清空列表（文件仍在素材库）'); };
   $('#btn-refresh-assets').onclick = () => { loadAssets(); toast('素材库已刷新'); };
+  $('#btn-usage-refresh').onclick = loadUsage;
+  $('#btn-usage-clear').onclick = clearUsage;
+  $('#btn-rdf-warm').onclick = warmRD;
+  $('#btn-seed-compare').onclick = seedCompare;
+  $('#btn-seed-download').onclick = downloadSeedSheet;
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && S.view === 'gen') startGenerate(false);
   });
@@ -2270,6 +2607,10 @@ function bindAll() {
   $('#btn-sheet-build').onclick = buildSheet;
   $('#btn-sheet-download').onclick = () => { if (S.sheet.result) downloadUrl(S.sheet.result.sheet.url, S.sheet.result.sheet.path.split('/').pop()); };
   $('#btn-sheet-atlas').onclick = () => { if (S.sheet.result) downloadUrl(S.sheet.result.atlas.url, S.sheet.result.atlas.path.split('/').pop()); };
+  $('#btn-sheet-aseprite').onclick = () => {
+    if (!S.sheet.result || !S.sheet.result.aseprite) return toast('先生成精灵表，并把导出格式设为 Aseprite 或「两者都导」', true);
+    downloadUrl(S.sheet.result.aseprite.url, S.sheet.result.aseprite.path.split('/').pop());
+  };
 
   /* 素材库 */
   $('#btn-lib-refresh').onclick = () => { loadAssets(); toast('已刷新'); };
@@ -2320,6 +2661,7 @@ async function init() {
   if (serverOk) {
     await loadConfig();
     await Promise.allSettled([loadPalettes(), loadModels(), loadAssets(), loadPresets(), loadProviders(), loadCodeKinds(), loadPixelmonInfo()]);
+    loadUsage();
     if (!S.status || !S.status.comfyui || !S.status.comfyui.ok) watchComfyReady();
   } else {
     $('#sel-ckpt').innerHTML = '<option value="">本地服务未启动</option>';

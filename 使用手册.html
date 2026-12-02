@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>像素工坊 · 使用手册 v1.4</title>
+<style>
+  :root{
+    --bg:#0a0f16;--bg2:#0f151e;--card:#121a24;--card2:#151d29;
+    --line:#212938;--line2:#2d3748;--txt:#dce4f0;--dim:#8d97a9;--dim2:#5d6779;
+    --acc:#8df0a4;--acc2:#3ba5c9;--warn:#f0c674;--bad:#f08d8d;
+    --mono:ui-monospace,SFMono-Regular,Consolas,"Cascadia Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#12202c 0%,var(--bg) 55%) fixed;
+    color:var(--txt);font:14px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+  a{color:var(--acc2);text-decoration:none}
+  a:hover{color:var(--acc)}
+  header.top{position:sticky;top:0;z-index:20;height:54px;display:flex;align-items:center;gap:14px;
+    padding:0 20px;background:rgba(10,15,22,.92);border-bottom:1px solid var(--line);backdrop-filter:blur(8px)}
+  .mark{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;font:700 11px var(--mono);
+    color:#0a0f16;background:linear-gradient(135deg,var(--acc),var(--acc2))}
+  .brand{display:flex;align-items:baseline;gap:8px;font-weight:700;letter-spacing:.5px}
+  .brand small{font-weight:400;color:var(--dim2);letter-spacing:1px;font-size:11px}
+  .top .sp{margin-left:auto}
+  .tag{font:10px var(--mono);color:var(--dim);border:1px solid var(--line2);border-radius:20px;padding:2px 9px}
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:5px;border:1px solid var(--line2);
+    background:#121924;color:var(--dim);font-size:12px;cursor:pointer}
+  .btn:hover{border-color:#3c5a46;color:#c8f0d4}
+  .wrap{display:grid;grid-template-columns:250px minmax(0,920px);gap:36px;max-width:1240px;margin:0 auto;padding:28px 22px 80px}
+  nav.toc{position:sticky;top:78px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;
+    border:1px solid var(--line);border-radius:9px;background:rgba(15,21,30,.72);padding:14px 12px}
+  nav.toc h4{margin:0 0 8px;font-size:11px;letter-spacing:1.6px;color:var(--dim2);font-weight:600}
+  nav.toc a{display:block;padding:5px 8px;border-radius:4px;font-size:12.5px;color:var(--dim);line-height:1.5}
+  nav.toc a:hover{background:#151d29;color:var(--txt)}
+  nav.toc a.on{background:#16241d;color:var(--acc)}
+  nav.toc .sub{padding-left:18px;font-size:11.5px;color:var(--dim2)}
+  main{min-width:0}
+  h1{font-size:27px;line-height:1.35;margin:4px 0 8px}
+  h2{font-size:20px;margin:44px 0 12px;padding-top:10px;border-top:1px solid var(--line)}
+  h2:first-of-type{border-top:none;padding-top:0}
+  h3{font-size:15.5px;margin:22px 0 8px;color:#e8f0fb}
+  h4{font-size:13.5px;margin:16px 0 6px;color:#cfdae9}
+  p{margin:8px 0;color:#c6d2e2}
+  .lead{font-size:14.5px;color:var(--dim)}
+  .kbd{font:11px var(--mono);border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;
+    padding:1px 6px;background:#161f2b;color:#cfdae9;white-space:nowrap}
+  code{font:12px var(--mono);background:#101823;border:1px solid #1d2735;border-radius:4px;padding:1px 5px;color:#a9e3bd}
+  pre{margin:10px 0;padding:12px 14px;background:#0c131c;border:1px solid var(--line);border-radius:7px;overflow:auto}
+  pre code{background:none;border:none;padding:0;color:#c9d7e8;font-size:12px;line-height:1.65}
+  .card{border:1px solid var(--line);border-radius:9px;background:linear-gradient(180deg,var(--card2),var(--card));padding:14px 16px;margin:12px 0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  @media(max-width:900px){.wrap{grid-template-columns:1fr;padding-top:16px}nav.toc{position:relative;top:0;max-height:none}
+    .grid2,.grid3{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:12.5px}
+  th,td{border:1px solid var(--line);padding:7px 9px;vertical-align:top;text-align:left}
+  th{background:#151d29;color:var(--dim);font-weight:500;white-space:nowrap}
+  td{color:#c6d2e2}
+  td code{white-space:nowrap}
+  .ok{color:var(--acc)}.warn{color:var(--warn)}.bad{color:var(--bad)}.dim{color:var(--dim2)}
+  ul,ol{margin:8px 0 8px 22px;padding:0}
+  li{margin:5px 0;color:#c6d2e2}
+  .steps{counter-reset:s;list-style:none;margin-left:0}
+  .steps li{counter-increment:s;position:relative;padding-left:38px;margin:12px 0}
+  .steps li:before{content:counter(s);position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;
+    display:grid;place-items:center;font:600 11px var(--mono);color:#0a0f16;background:linear-gradient(135deg,var(--acc),var(--acc2))}
+  .note{border-left:3px solid var(--acc2);background:#0e1822;padding:9px 12px;border-radius:0 6px 6px 0;margin:12px 0;color:#bcd0e4}
+  .warnbox{border-left:3px solid var(--warn);background:#1b1710;padding:9px 12px;border-radius:0 6px 6px 0;margin:12px 0;color:#e6d5ad}
+  .badge{display:inline-block;font:10px var(--mono);padding:1px 6px;border-radius:3px;border:1px solid var(--line2);color:var(--dim);margin-right:4px}
+  .badge.g{color:#8df0a4;border-color:#2f5c43;background:#10231a}
+  .badge.b{color:#8fc9f0;border-color:#274a5e;background:#0f1c26}
+  .badge.y{color:#f0c674;border-color:#5e4c27;background:#1e1a10}
+  .flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:11px var(--mono);color:var(--dim)}
+  .flow span{padding:3px 8px;border:1px solid var(--line2);border-radius:4px;background:#101823}
+  .flow i{color:var(--dim2);font-style:normal}
+  .anchor{scroll-margin-top:70px}
+  footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--line);color:var(--dim2);font-size:11.5px}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="mark">PW</div>
+  <div class="brand">PIXEL<b>WORKBENCH</b><small>像素工坊 · 使用手册</small></div>
+  <div class="sp"></div>
+  <span class="tag">v1.4.0</span>
+  <a class="btn" href="像素工作台.html">← 回到工作台</a>
+</header>
+
+<div class="wrap">
+  <nav class="toc" id="toc">
+    <h4>目录</h4>
+    <a href="#start">1 · 5 分钟上手</a>
+    <a href="#map">2 · 界面地图</a>
+    <a href="#channel">3 · 通道怎么选</a>
+    <a href="#post">4 · 后处理速查</a>
+    <a href="#quality">5 · 质量门字典</a>
+    <a href="#export">6 · 精灵表与导出</a>
+    <a href="#faq">7 · 常见问题</a>
+    <a href="#appendix">8 · 附录</a>
+    <a class="sub" href="#appendix-api">API 一览</a>
+    <a class="sub" href="#appendix-path">路径与版本</a>
+  </nav>
+
+  <main>
+    <h1 class="anchor" id="start">像素工坊使用手册</h1>
+    <p class="lead">这个工作台只做一件事：把「AI 出图 → 像素化 → 质检 → 拼表 → 进引擎」串成一条可复现的流水线。v1.4 新增 RD Flow 64 原生像素通道、API 用量台账、多 seed 对比、Aseprite 导出与批量质量体检。</p>
+
+    <div class="card">
+      <div class="flow">
+        <span>① 起服务</span><i>→</i><span>② 选通道</span><i>→</i><span>③ 写提示词</span><i>→</i>
+        <span>④ 生成</span><i>→</i><span>⑤ 后处理</span><i>→</i><span>⑥ 质量门</span><i>→</i>
+        <span>⑦ 拼表</span><i>→</i><span>⑧ 导出 Godot / Aseprite</span>
+      </div>
+    </div>
+
+    <h2>1 · 5 分钟上手</h2>
+    <ol class="steps">
+      <li><b>启动服务</b>：双击项目里的 <code>启动.bat</code>（或手动 <code>python server.py</code>），浏览器打开 <code>http://127.0.0.1:8765</code>。顶栏「本地服务 / ComfyUI」两个灯变绿即可。</li>
+      <li><b>先跑一张原生像素</b>：左侧「生成后端」选 <b>RD Flow</b>，提示词写主体（例如 <code>pixel art game sprite of Nezha, red tunic, holding fire spear, full body</code>），数量 1，点「开始生成」。第一次约 25–40 秒，之后可点「预热权重」让模型常驻。</li>
+      <li><b>看质量门</b>：生成完成后点结果卡片「后处理」→ 右栏「保存到素材库」。若质量门不过，会弹确认框列出原因；确认后才写入，并同时落一份 <code>.quality.json</code>。</li>
+      <li><b>批处理</b>：后处理页左栏「批量处理」选多张素材，统一参数跑一遍；结束后「质量体检」会把每张的指标写成 <code>assets/out/quality_*.csv</code>。</li>
+      <li><b>拼精灵表</b>：结果卡片「精灵表」→ 加帧 → 设列数 / 单帧尺寸 / 帧率 → 每行动作名 → 生成。导出格式选 <b>Godot/Unity</b>、<b>Aseprite</b> 或两者。</li>
+      <li><b>验收</b>：下载 PNG + JSON，跑 <code>python tools/verify_atlas.py assets/sheet/你的表.png</code>，看到 <span class="ok">PASS</span> 就能进引擎。</li>
+    </ol>
+
+    <div class="note"><b>最短可用路径</b>：RD Flow 出 64px → 后处理只开「去背景 / 缩放 / 调色板量化 / Alpha 二值化」→ 保存 → 精灵表 → 导出 Godot atlas。不要一上来叠满 9 个后处理步骤。</div>
+
+    <h2 class="anchor" id="map">2 · 界面地图</h2>
+    <div class="grid2">
+      <div class="card">
+        <h4>顶栏</h4>
+        <p>四个状态灯：本地服务、ComfyUI、PixelLab、Pollinations；右侧「重新连接」「设置」「使用手册」。状态灯只代表探测结果，不代表额度。</p>
+      </div>
+      <div class="card">
+        <h4>左侧导航</h4>
+        <p>四个视图：<b>AI 生成</b>（出图 + 多 seed + 用量）、<b>后处理</b>（9 步流水线 + 批量）、<b>精灵表</b>（拼表 + 导出）、<b>素材库</b>（全部落盘文件）。</p>
+      </div>
+    </div>
+
+    <h3>2.1 AI 生成页</h3>
+    <table>
+      <tr><th>区域</th><th>作用</th><th>关键点</th></tr>
+      <tr><td>生成后端</td><td>七个通道切换</td><td>切通道会联动显示专属参数，见第 3 章</td></tr>
+      <tr><td>提示词 / 预设</td><td>主体描述</td><td>写「单个主体、居中、纯色背景」能显著减少贴图阵列</td></tr>
+      <tr><td>画布 / 数量 / Seed</td><td>通用生成参数</td><td>Seed = <code>-1</code> 随机；固定 seed 可复现</td></tr>
+      <tr><td>结果网格</td><td>每张图四个动作</td><td>后处理 / 精灵表 / 下载；「已处理」角标表示展示的是后处理成品</td></tr>
+      <tr><td>多 seed 对比</td><td>同描述跑 2–8 个种子</td><td>并发 2，跑完自动拼带标签的对比图</td></tr>
+      <tr><td>API 用量</td><td>本机调用台账</td><td>记录次数、成功/失败、平均耗时；不猜平台余额</td></tr>
+    </table>
+
+    <h3>2.2 后处理页</h3>
+    <p>左栏是按顺序执行的 9 个步骤，点标题栏可开关；参数改动会触发预览刷新（<b>预览不落盘、不做质量门</b>）。右栏是舞台、原图/结果对比、保存与下载、批量处理。</p>
+    <p><span class="badge y">注意</span>「保存到素材库」和「下载 PNG」都会走质量门；质量不过会返回 409，前端弹确认框，确认后带 <code>force:true</code> 重试。批量处理不逐张拦截，但会把指标汇总成 CSV。</p>
+
+    <h3>2.3 精灵表页</h3>
+    <p>左侧帧序列（拖拽排序、动画预览、导出预览），右侧设置：列数、间距、单帧尺寸、帧率、导出放大、每行动作名、导出格式。生成后可下载 PNG / atlas.json / Aseprite JSON。</p>
+
+    <h3>2.4 素材库</h3>
+    <p>按 <code>assets/gen</code>、<code>assets/out</code>、<code>assets/sheet</code> 等分组浏览，支持搜索、送入后处理、加入精灵表、删除。删除精灵表 PNG 会同步删除同名 atlas JSON。</p>
+
+    <h2 class="anchor" id="channel">3 · 通道怎么选</h2>
+    <table>
+      <tr><th>通道</th><th>适合</th><th>速度 / 成本</th><th>注意</th></tr>
+      <tr><td><b>RD Flow 64</b><br><span class="badge g">推荐</span></td><td>真 64×64 原生像素、游戏小怪/角色/道具</td><td>本机约 25–40 秒/张，零 API 费</td><td>固定 64 原生；锁封神 24 色 + 透明底；需要 ComfyUI 与 <code>rd-flow-64</code> 权重</td></tr>
+      <tr><td><b>本地 ComfyUI</b></td><td>通用文生图、SD1.5/SDXL、LoRA 组合</td><td>2–10 秒/张（视底模与步数）</td><td>出的是「像素风插画」，通常要后处理降采样才算真像素</td></tr>
+      <tr><td><b>PixelLab</b></td><td>云端角色、8 方向视图、透明底</td><td>数十秒/张，消耗平台额度</td><td>需在「设置」填 Token；额度面板只显示平台返回值</td></tr>
+      <tr><td><b>Pollinations</b></td><td>免 key 打草稿</td><td>约 45 秒/张，有角标与限流</td><td>适合先看构图，再接后处理</td></tr>
+      <tr><td><b>API 池</b></td><td>多供应商自动降级</td><td>取决于上游</td><td>读 <code>config.json</code> 的 <code>api_pool_path</code> 台账，按 <code>usage_order</code> 顺延</td></tr>
+      <tr><td><b>纯代码</b></td><td>确定性图标 / 小怪 / 地形块</td><td>毫秒级</td><td>不走模型不联网；同 seed 必得同一张；13 种角色 + 5 种地形</td></tr>
+      <tr><td><b>pixelmon</b></td><td>原生像素管线、四向 + 动作帧</td><td>约 50 秒/张；四向 20–40 分钟</td><td>走 vendor 管线（SDXL + 像素 LoRA），需要 ComfyUI 在 8188</td></tr>
+    </table>
+
+    <h3>3.1 RD Flow 64 参数</h3>
+    <table>
+      <tr><th>参数</th><th>默认</th><th>建议</th></tr>
+      <tr><td>步数</td><td>16</td><td>16 是甜点；低于 12 容易糊，高于 24 收益很小</td></tr>
+      <tr><td>Guidance</td><td>4.0</td><td>3–5；越高越贴提示词，但容易硬边</td></tr>
+      <tr><td>背景</td><td>透明</td><td>游戏素材选透明；做参考图可选不透明</td></tr>
+      <tr><td>调色板</td><td>封神 24 色</td><td>默认锁 <code>fengshen</code>；换其它板会按所选板 hex 传给节点</td></tr>
+      <tr><td>提示词</td><td>—</td><td>短句会自动补一段「单主体、正面、透明底、平涂、单描边」尾巴；≥80 词或 ≥600 字符则不补</td></tr>
+    </table>
+    <div class="note"><b>预热</b>：RD Flow 首次调用要把 0.5GB 权重搬上显存，约多花 10–20 秒。点「预热权重」会跑一张 4 步小图并丢弃，之后连续生成更快。预热任务有独立进度，不占用生成队列。</div>
+    <div class="warnbox"><b>降级</b>：状态探针会同时检查权重文件与 <code>RDFlow64Generate</code> 节点。任一缺失，点生成会提示原因，并询问是否切到「本地」通用通道；不会静默失败。</div>
+
+    <h3>3.2 多 seed 对比</h3>
+    <p>填 2–8 个种子（逗号/空格分隔，自动去重、按输入顺序），选列数与通道，点「跑对比」。前端并发 2 个任务，失败的种子跳过；全部结束后自动调用拼表接口，每格顶部有 14px 标签条（<code>#seed</code>），生成带标签的对比 PNG。</p>
+    <ul>
+      <li>对比图默认落在 <code>assets/sheet/seedcmp_*.png</code>，同时有 atlas JSON。</li>
+      <li>对比任务会逐条写入 API 用量台账，可用「刷新」核对次数。</li>
+      <li>标签条会让单帧高度变成 <code>64+14=78</code>；这是对比图专用，不要把带标签的图直接当动画帧。</li>
+    </ul>
+
+    <h2 class="anchor" id="post">4 · 后处理速查</h2>
+    <p>9 个步骤按固定顺序执行，关掉的步骤直接跳过。预览只缩放到屏幕，不写文件。</p>
+    <table>
+      <tr><th>#</th><th>步骤</th><th>做什么</th><th>常见用法</th></tr>
+      <tr><td>1</td><td>去背景</td><td>按角点/边缘取样，把背景抠成透明</td><td>纯色底素材必开；复杂背景先关，改用外部抠图</td></tr>
+      <tr><td>2</td><td>裁剪并居中</td><td>按不透明包围盒裁掉空白，再居中</td><td>生成图主体偏小、四周留白多时开</td></tr>
+      <tr><td>3</td><td>像素网格吸附</td><td>检测整数倍放大并还原 1×，可配 unfake</td><td>AI 出的「伪像素」先吸附，再缩放</td></tr>
+      <tr><td>4</td><td>缩放到目标尺寸</td><td>BOX/最近邻降到 16–128</td><td>目标尺寸按引擎格子定，常用 32 / 48 / 64</td></tr>
+      <tr><td>5</td><td>调色板量化</td><td>OKLab 最近色映射到所选板</td><td>锁 16–32 色；封神题材用 <code>fengshen</code></td></tr>
+      <tr><td>6</td><td>有序抖动</td><td>Bayer 矩阵抖动</td><td>像素风一般关；做复古渐变才开</td></tr>
+      <tr><td>7</td><td>去杂点</td><td>四邻域去孤立像素</td><td>1–2 次即可；开太多会吃掉 1px 眼白</td></tr>
+      <tr><td>8</td><td>描边</td><td>给不透明区域补 1px 外轮廓</td><td>描边色默认取板内最深色；可指定颜色</td></tr>
+      <tr><td>9</td><td>Alpha 二值化</td><td>alpha ≥ 阈值变 255，其余变 0</td><td>真像素必须二值 alpha；阈值常用 128</td></tr>
+    </table>
+
+    <h3>4.1 三套常用配方</h3>
+    <div class="grid3">
+      <div class="card"><h4>AI 插画 → 64px 角色</h4><p class="dim">去背景 开 · 裁剪 开 · 吸附 开 · 缩放 64 · 量化 fengshen · 抖动 关 · 去杂点 1 · 描边 开 · 二值化 开</p></div>
+      <div class="card"><h4>像素风 → 32px 小怪</h4><p class="dim">去背景 开 · 裁剪 开 · 吸附 开 · 缩放 32 · 量化 endesga32 · 抖动 关 · 去杂点 1 · 描边 关 · 二值化 开</p></div>
+      <div class="card"><h4>物品图标</h4><p class="dim">去背景 开 · 裁剪 开 · 吸附 关 · 缩放 32 · 量化 pico8 · 抖动 关 · 去杂点 0 · 描边 关 · 二值化 开</p></div>
+    </div>
+
+    <h3>4.2 批量处理与体检</h3>
+    <p>「批量处理」用当前整套参数逐张跑，单张失败不阻断。选择多张后开始，完成后：</p>
+    <ul>
+      <li>成品写入 <code>assets/out/</code>，命名 <code>proc_*.png</code>；</li>
+      <li>每张成品旁落 <code>*.quality.json</code>（参数 + 指标 + 警告）；</li>
+      <li>整批汇总为 <code>assets/out/quality_YYYYMMDD_HHMMSS.csv</code>（UTF-8-SIG，Excel 直接开）。</li>
+    </ul>
+    <p>也可以直接调 <code>POST /api/quality_batch</code>：传 <code>items:[{src,name}]</code>、<code>palette</code>、<code>csv:true</code>，返回 <code>rows / passed / failed / csv</code>，4 线程并发、单张异常不影响整批。</p>
+
+    <h2 class="anchor" id="quality">5 · 质量门字典</h2>
+    <p>质量门不是审美判断，只查「像素画教材里的硬规则」。全部指标来自 <code>quality.py</code>，<code>ok=false</code> 时 <code>warnings</code> 给出中文原因。</p>
+    <table>
+      <tr><th>指标</th><th>判定</th><th>为什么</th><th>怎么修</th></tr>
+      <tr><td><code>grid</code> 网格倍率</td><td><span class="bad">硬失败</span> &gt;1</td><td>存成了 2×/4×/8× 放大图，不是 1× 像素</td><td>后处理「像素网格吸附」或按整数倍缩回</td></tr>
+      <tr><td><code>semi_alpha</code> 半透明</td><td><span class="bad">硬失败</span> &gt;0</td><td>真像素只有全透明/全不透明</td><td>开「Alpha 二值化」，阈值 128</td></tr>
+      <tr><td><code>off_palette</code> 越界色</td><td><span class="bad">失败</span> &gt;0</td><td>颜色不在所选调色板内（描边色有 10 色容差）</td><td>开「调色板量化」，或换更宽的板</td></tr>
+      <tr><td><code>outline_ratio</code> 描边覆盖</td><td><span class="warn">警告</span> &lt;40%</td><td>轮廓不统一，缩小后会糊</td><td>开「描边」，或换主体更清晰的提示词</td></tr>
+      <tr><td><code>holes_pct</code> 封闭空洞</td><td><span class="warn">警告</span> &gt;5%</td><td>剪影内部漏填，像被虫蛀</td><td>检查 alpha 抠图；手动补洞或换生成</td></tr>
+      <tr><td><code>edge_touch</code> 边缘裁切</td><td><span class="warn">警告</span> 上/左/右连续 ≥2px</td><td>主体贴边，进游戏会被切</td><td>提示词加 <code>centered, full body</code>；或后处理加内边距</td></tr>
+      <tr><td><code>colors</code> 用色数</td><td><span class="warn">警告</span> &gt; 预算</td><td>16px→12 / 32px→16 / 64px→24 / 更大→32</td><td>降色数或缩小画布</td></tr>
+      <tr><td><code>isolated_pct</code> 孤立像素</td><td><span class="warn">警告</span> &gt;20%</td><td>四邻域没有同色，噪点偏多</td><td>「去杂点」1–2 次；或提高生成步数</td></tr>
+      <tr><td><code>alpha_coverage</code> 覆盖率</td><td>只读</td><td>不透明像素占比，判断主体大小</td><td>过低说明主体太小，可裁剪后重缩放</td></tr>
+      <tr><td><code>color_budget</code></td><td>只读</td><td>按画布长边给出的用色上限</td><td>—</td></tr>
+    </table>
+
+    <h3>5.1 两处拦截口径</h3>
+    <ul>
+      <li><b>POST /api/process</b>（非预览、非 force）：<code>quality.ok=false</code> → <span class="bad">409</span> + 完整 <code>quality</code>，前端弹确认后 <code>force:true</code> 重试。</li>
+      <li><b>POST /api/sheet</b>：任一帧 <code>grid&gt;1</code> 或 <code>semi_alpha&gt;0</code> → <span class="bad">400</span> + <code>bad_frames</code> 明细；确认后 <code>force:true</code>。半透明对所有通道都拦，若某通道天然带 AA，强制拼表即可。</li>
+    </ul>
+
+    <h2 class="anchor" id="export">6 · 精灵表与导出</h2>
+    <h3>6.1 拼表参数</h3>
+    <table>
+      <tr><th>参数</th><th>说明</th></tr>
+      <tr><td>列数</td><td>每行几帧；动画分组按行切，一行一个动作</td></tr>
+      <tr><td>间距 pad</td><td>帧与帧之间留空，防止采样渗色；像素风常用 0–2</td></tr>
+      <tr><td>单帧尺寸</td><td>自动取最大帧，或强制 16/24/32/48/64/96/128</td></tr>
+      <tr><td>帧率</td><td>每行动作的 fps，写进 atlas 的 animations / Aseprite 的 duration</td></tr>
+      <tr><td>导出放大</td><td>整表整数倍放大；atlas 坐标同步乘倍率</td></tr>
+      <tr><td>每行动作</td><td>动作名 + 该行帧率；名字会写进 <code>animations[].name</code> 与 <code>frameTags[].name</code></td></tr>
+    </table>
+
+    <h3>6.2 三份产物</h3>
+    <ul>
+      <li><b>PNG</b>：<code>assets/sheet/&lt;name&gt;.png</code>，RGBA。</li>
+      <li><b>atlas.json</b>（Godot / Unity）：<code>meta.size/cell/cols/rows/padding/count/label_h</code> + 每帧 <code>x/y/w/h/row/col</code>，有动画时附带 <code>animations[]</code>。</li>
+      <li><b>Aseprite JSON</b>：<code>&lt;name&gt;.aseprite.json</code>，<code>frames</code> 是以 <code>&lt;stem&gt;_&lt;i&gt;.aseprite</code> 为键的对象，含 <code>frame/spriteSourceSize/sourceSize/duration</code> 与 <code>meta.frameTags</code>。导出格式选「两者都导」时同时生成。</li>
+    </ul>
+
+    <h3>6.3 Godot 4 导入步骤</h3>
+    <ol>
+      <li>把 PNG 拖进 <code>res://assets/</code>，Inspector → Texture → Filter 设为 <b>Nearest</b>，Mipmaps 关。</li>
+      <li>把 <code>atlas.json</code> 一起放进项目；用 <code>FileAccess</code> + <code>JSON.parse_string</code> 读 <code>frames</code>。</li>
+      <li>按帧矩形建 <code>AtlasTexture</code>：<code>atlas = Texture2D; region = Rect2(x,y,w,h)</code>。</li>
+      <li>动画用 <code>SpriteFrames</code>：每个 <code>animations[]</code> 建一个动画，按 <code>frames</code> 顺序 add_frame，fps 用 <code>animations[].fps</code>。</li>
+      <li>像素完美：项目设置 → Rendering → Textures → Default Texture Filter 设为 Nearest；2D  snapping 按需开。</li>
+    </ol>
+    <div class="note">有 14px 标签条的对比图，<code>frames[].y</code> 已指向画作本体（跳过标签），可以直接取帧；但 <code>meta.cell.h</code> 包含标签，做九宫格布局时别拿它当帧高。</div>
+
+    <h3>6.4 Aseprite 导入</h3>
+    <p>Aseprite 不能直接吃 JSON 建文档，常用做法是「PNG 当图层 + JSON 当切片参考」：</p>
+    <ol>
+      <li>打开 PNG，File → Import → Sprite Sheet，选「By Rows / Columns」，帧宽高填 <code>meta.cell</code>（无标签时）。</li>
+      <li>或用脚本按 <code>frames</code> 矩形建 tag：<code>frameTags</code> 的 <code>from/to</code> 直接对帧序号。</li>
+      <li>需要逐帧编辑时，用 <code>--split-grid</code> 类脚本按 JSON 切成单帧，再导入图层。</li>
+    </ol>
+
+    <h3>6.5 校验</h3>
+    <pre><code>python tools/verify_atlas.py assets/sheet/hero.png
+python tools/verify_atlas.py assets/sheet/hero.png --aseprite assets/sheet/hero.aseprite.json</code></pre>
+    <p>校验项：PNG 与 <code>meta.size</code> 一致、帧矩形不越界、帧数一致、Aseprite 的 <code>sourceSize</code> 与 <code>frame</code> 宽高一致、<code>duration ≥ 10</code>、<code>frameTags</code> 区间合法。退出码 0 = PASS。</p>
+
+    <h2 class="anchor" id="faq">7 · 常见问题</h2>
+
+    <h3>Q1：顶栏 ComfyUI 红 / 生成报「未连接」</h3>
+    <p>先确认 <code>http://127.0.0.1:8188/system_stats</code> 能打开；不能就启动 ComfyUI。工作台只连本机 8188，可在「设置」里改地址。RD Flow / pixelmon 都依赖它。</p>
+
+    <h3>Q2：保存时弹「质量门」确认框，是不是坏了？</h3>
+    <p>不是。说明这张图没通过硬规则（常见：4× 放大图、半透明、越界色）。确认框会列出原因；点取消回去修，点确定则强制入库，并写 <code>.quality.json</code> 留痕。</p>
+
+    <h3>Q3：拼表报 400「有 N 帧含半透明或放大图」</h3>
+    <p>看返回的 <code>bad_frames</code> 明细。放大图先做「像素网格吸附」；半透明先「Alpha 二值化」。确实要保留效果就确认强制拼表。</p>
+
+    <h3>Q4：RD Flow 提示权重缺失 / 节点未注册</h3>
+    <p>权重路径在 <code>config.json</code> 的 <code>rdflow_weights</code>；节点是 ComfyUI 的 <code>rd-flow-64</code> 自定义节点。改完路径重启工作台；装完节点重启 ComfyUI。状态探针会分别报告「权重」和「节点」。</p>
+
+    <h3>Q5：多 seed 对比很慢 / 部分种子失败</h3>
+    <p>对比是串行队列 + 并发 2，4 个 RD Flow 种子约 80–100 秒。失败种子会跳过并在状态行计数；少于 2 张成功就报错。想更快可把步数降到 12，或先用「本地」通道打草稿。</p>
+
+    <h3>Q6：Aseprite JSON 里没有 frameTags</h3>
+    <p>拼表时没有传 <code>animations</code>，或每行动作名为空。精灵表页右侧「每行动作」填名字和帧率后重新生成即可。</p>
+
+    <h3>Q7：端口 8765 被占用</h3>
+    <p><code>python server.py 8766</code> 可换端口；页面里的接口地址是相对路径，换端口后直接用新地址打开即可。</p>
+
+    <h3>Q8：API 用量里的数字和平台后台对不上</h3>
+    <p>台账只记「经本工作台发起」的调用，且按任务记（一个任务可能出多张）；平台后台可能按图片/点数计。两边口径不同，面板不编造余额。</p>
+
+    <h3>Q9：生成结果里出现「贴图阵列」</h3>
+    <p>提示词没锁单主体。加 <code>single subject, centered, full body, plain background, no grid, no tileset</code>；或改用 RD Flow / 纯代码通道。</p>
+
+    <h2 class="anchor" id="appendix">8 · 附录</h2>
+
+    <h3>8.1 快捷键与本地存储</h3>
+    <ul>
+      <li><span class="kbd">Ctrl</span> + <span class="kbd">Enter</span>：在生成页直接开始生成。</li>
+      <li>参数记忆存在 <code>localStorage['pixel-workbench.gen.v2']</code>，含后端、提示词、尺寸、seed、RD Flow 步数/Guidance/调色板等；清浏览器存储会重置。</li>
+    </ul>
+
+    <h3>8.2 目录约定</h3>
+    <table>
+      <tr><th>路径</th><th>内容</th></tr>
+      <tr><td><code>assets/gen/</code></td><td>各通道原始出图</td></tr>
+      <tr><td><code>assets/out/</code></td><td>后处理成品、<code>.quality.json</code>、<code>quality_*.csv</code>、<code>usage.json</code></td></tr>
+      <tr><td><code>assets/sheet/</code></td><td>精灵表 PNG、atlas JSON、Aseprite JSON</td></tr>
+      <tr><td><code>assets/refs/</code></td><td>上传的参考图</td></tr>
+      <tr><td><code>workflows/18-pixel-rdflow64.json</code></td><td>RD Flow 64 的 API 工作流模板（节点 1/2/3/4/5）</td></tr>
+      <tr><td><code>logs/</code></td><td><code>selftest.log</code>、服务输出日志</td></tr>
+    </table>
+
+    <h3 class="anchor" id="appendix-api">8.3 API 一览（本机）</h3>
+    <table>
+      <tr><th>方法</th><th>路径</th><th>说明</th></tr>
+      <tr><td>GET</td><td><code>/api/status</code></td><td>ComfyUI / PixelLab / RD Flow 探针</td></tr>
+      <tr><td>GET</td><td><code>/api/usage</code></td><td>用量汇总 + 最近 15 条</td></tr>
+      <tr><td>POST</td><td><code>/api/usage/clear</code></td><td>清空台账（不动平台额度）</td></tr>
+      <tr><td>POST</td><td><code>/api/generate</code></td><td>异步生成；<code>backend=rdflow</code> 走原生 64</td></tr>
+      <tr><td>POST</td><td><code>/api/warmup</code></td><td>RD Flow 预热任务</td></tr>
+      <tr><td>POST</td><td><code>/api/process</code></td><td>后处理；非预览失败返回 409</td></tr>
+      <tr><td>POST</td><td><code>/api/quality</code></td><td>单图质量门</td></tr>
+      <tr><td>POST</td><td><code>/api/quality_batch</code></td><td>批量体检 + CSV</td></tr>
+      <tr><td>POST</td><td><code>/api/sheet</code></td><td>拼表；<code>format=godot|aseprite|both</code></td></tr>
+      <tr><td>GET</td><td><code>/api/job?id=</code></td><td>任务状态</td></tr>
+    </table>
+
+    <h3 class="anchor" id="appendix-path">8.4 版本与自检</h3>
+    <p>当前版本 <b>1.4.0</b>（<code>VERSION</code> 文件）。依赖：<code>pillow&gt;=10,&lt;13</code>、<code>numpy&gt;=1.26,&lt;3</code>。</p>
+    <pre><code>python tools/selftest.py            # 8 项环境自检
+python tools/selftest.py --log      # 同时写 logs/selftest.log
+git tag                              # 版本节点：v1.3.0 / v1.4.0</code></pre>
+    <p class="dim">自检覆盖：Python 依赖、调色板与预设、ComfyUI、RD Flow 权重、PixelLab、磁盘空间、git 状态、本地端口。</p>
+
+    <footer>
+      像素工坊 v1.4.0 · 本手册与工作台同目录，单文件离线可读 · 作者：锦鲤阿杰
+    </footer>
+  </main>
+</div>
+
+<script>
+(function () {
+  const links = Array.from(document.querySelectorAll('#toc a'));
+  const map = new Map();
+  links.forEach(a => {
+    const el = document.querySelector(a.getAttribute('href'));
+    if (el) map.set(el, a);
+  });
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      links.forEach(a => a.classList.remove('on'));
+      const a = map.get(en.target);
+      if (a) a.classList.add('on');
+    });
+  }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
+  map.forEach((a, el) => io.observe(el));
+})();
+</script>
+</body>
+</html>

@@ -6,6 +6,7 @@
 一个跑在本地的小工作台：**生成 → 后处理 → 拼精灵表 → 入库**，全流程可控、零成本、素材可商用。
 
 - 前端：`像素工作台.html`（单文件，原生 JS，无构建）
+- 使用手册：`使用手册.html`（单文件，顶栏「使用手册」直接打开）
 - 后端：`server.py`（Python 标准库 + Pillow + numpy）
 - 所有图片处理在本机完成，除了云端生成通道外不上传任何东西
 
@@ -59,6 +60,16 @@ copy config.example.json config.json   # 按自己的 ComfyUI / 模型 / Token �
 
 > 打开方式：双击 `像素工作台.html` 就行。服务没起时页面会自己调 `pwbench://` 把工作台和 ComfyUI 一起拉起来；ComfyUI 冷启动的 60–120 秒里页面每 5 秒探一次，连上后自动灌入底模 / LoRA / pixelmon 信息并点亮状态灯，不用手动点「重新连接」。
 
+### v1.4 新增
+
+- **RD Flow 64 原生像素通道**：读 `workflows/18-pixel-rdflow64.json` 的真实节点（`RDFlow64Loader` / `RDFlow64Generate` / `SaveImage` ×2 / `ImageScale`），自动补长描述尾巴、`seed >>> 0`、锁封神 24 色、透明底；短句不再糊成一团。新增「预热权重」与状态探针（权重文件 + 节点注册），不可用时提示降级到本地通用通道
+- **API 用量台账**：`assets/out/usage.json` + `GET /api/usage`、`POST /api/usage/clear`；生成页卡片按通道汇总调用数 / 成功 / 失败 / 平均耗时，并列出最近 15 条。只记本机经手任务，不猜平台余额
+- **多 seed 对比**：同描述跑 2–8 个种子（去重、并发 2），全部结束后自动拼带 14px 标签条的对比图；`make_sheet(labels=)` 支持逐格标签
+- **Aseprite / Godot 双导出**：`pipeline.to_aseprite_json()` 生成带 `frameTags` 的 Aseprite JSON；`/api/sheet` 支持 `format=godot|aseprite|both`，坐标随导出倍率同步缩放；新增 `tools/verify_atlas.py` 校验 PNG 与两份 JSON 是否自洽
+- **质量门收口**：`POST /api/quality_batch`（4 线程、批量 CSV）、`/api/process` 409 拦截、`/api/sheet` 400 预检、成品旁 `.quality.json`；前端弹确认后可 `force` 重试
+- **工程化**：`VERSION`（1.4.0）、`requirements.txt`、`tools/selftest.py`（8 项自检）、`使用手册.html`（8 章，左侧粘性目录）、顶栏手册入口
+- 调色板新增 `fengshen`（封神 24 色，取自 18 号工作流）
+
 ### v1.3 新增
 
 - 新增 `quality.py` 质量门：把像素教材里的硬规则变成 10 项可判定指标（整数倍网格、用色预算、调色板越界、半透明、孤立像素、描边覆盖、剪影空洞、边缘裁切、alpha 覆盖、尺寸），自动识别 2/3/4/6/8/16× 放大图并降回 1× 再算
@@ -104,10 +115,11 @@ D:\AI\venvs\pixel-workbench\Scripts\python.exe -m pip install pillow numpy
 
 ## 二、四条功能模块
 
-### 1. AI 生成（六条通道，界面可切换）
+### 1. AI 生成（七条通道，界面可切换）
 
 | 通道 | 成本 | 速度 | 适合 |
 |---|---|---|---|
+| **RD Flow 64** | 免费（吃本机显存） | 约 25–40 秒/张；预热后更快 | 真 64×64 原生像素、游戏小怪/角色/道具，默认锁封神 24 色 |
 | **本地 ComfyUI** | 免费无限量 | 768px 约 20–45 秒/张 | 正式素材，可批量刷 |
 | **PixelLab** | 免费额度 | 快（约 10 秒/张） | 角色 8 方向 / 透明底，Token 已配置，64–128px 出图最稳 |
 | **Pollinations** | 免费无 key | 约 45 秒/张（限流） | 打草稿，有角标，不量产 |
@@ -162,6 +174,15 @@ D:\AI\venvs\pixel-workbench\Scripts\python.exe -m pip install pillow numpy
 
 耗时：128px、16–18 步、walk+attack、四向约 **30–45 分钟**（52 帧 × 约 40 秒）；只跑 walk 约 20 分钟。任务期间可取消，已完成帧会保留在输出目录。
 
+### 1.4 RD Flow 64 原生像素
+
+- 直接提交 `workflows/18-pixel-rdflow64.json`：节点 1 `RDFlow64Loader` → 节点 2 `RDFlow64Generate` → 节点 3 存 1×、节点 4 `ImageScale 256 nearest-exact` → 节点 5 存 `_preview4x`
+- 出图固定 **64×64**，`background=transparent`，`palette` 传所选板的空格分隔 hex（默认 `fengshen` 24 色）
+- 短提示词自动补 `RD_CAPTION_TAIL`（单主体、正面、透明底、平涂、单描边、无文字）；≥80 词或 ≥600 字符不补
+- `steps` 4–40（默认 16）、`guidance` 1–10（默认 4.0）、`seed` 按 32 位无符号归一；`batch_size` 固定 1，靠「数量 / 多 seed」扩展
+- 「预热权重」提交一张 4 步小图并丢弃，把 0.5GB 权重常驻显存；状态探针同时检查权重文件与 `RDFlow64Generate` 节点
+- 本机实测：16 步单张约 40 秒（含首次加载），质量门 21–22 色、越界 0、描边覆盖 88%、无半透明
+
 ### 2. 后处理流水线
 
 步骤可单独开关，参数实时预览（拖动滑块自动重算）：
@@ -186,6 +207,8 @@ D:\AI\venvs\pixel-workbench\Scripts\python.exe -m pip install pillow numpy
 - 列数、间距、单帧尺寸、放大倍数可调
 - 实时循环播放预览，每行可命名动作（idle / walk / attack）并单独设帧率
 - 导出 `sheet_xxx.png` + `sheet_xxx.json`（帧矩形 + 动画分组 + fps），Godot / Unity 可直接读
+- v1.4 增加 **Aseprite JSON**（`sheet_xxx.aseprite.json`，含 `frameTags` 与逐帧 duration）：导出格式可选 Godot / Aseprite / 两者都导
+- 导出后跑 `python tools/verify_atlas.py assets/sheet/sheet_xxx.png` 校验 PNG 与 JSON 是否自洽
 
 ### 4. 素材库 / 资源导航
 
@@ -200,11 +223,15 @@ D:\AI\venvs\pixel-workbench\Scripts\python.exe -m pip install pillow numpy
 ```
 pixel-workbench\
 ├─ 像素工作台.html      前端（单文件，可直接双击）
+├─ 使用手册.html        使用手册（单文件，8 章 + 粘性目录）
 ├─ server.py           本地服务（127.0.0.1:8765）
-├─ pipeline.py         图像处理核心
+├─ pipeline.py         图像处理核心 + atlas / Aseprite 导出
+├─ quality.py          像素质量门（10 项指标）
 ├─ sprite_anim.py      四向 + 动作帧装配（turnaround / 6×4 动作表 / atlas / ZIP）
 ├─ gen_code.py         纯代码生成器（零模型：13 类单体 + 5 类地形）
 ├─ launcher.ps1        统一启动器（起 ComfyUI / 服务 / 注册协议）
+├─ VERSION             版本号（1.4.0）
+├─ requirements.txt    pillow / numpy 版本约束
 ├─ 一键启动.vbs        协议与自启调用的静默入口
 ├─ 注册一键启动.bat    注册协议 + 登录自启（只需一次）
 ├─ 取消自启.bat        移除协议与自启
@@ -214,8 +241,12 @@ pixel-workbench\
 ├─ presets.json        pixelmon 风格预设（30 个）
 ├─ config.json         通道配置（首次保存设置后生成）
 ├─ tools\
+│  ├─ selftest.py         8 项环境自检（依赖 / 权重 / ComfyUI / 磁盘 / 端口）
+│  ├─ verify_atlas.py     校验 PNG 与 atlas / Aseprite JSON
 │  ├─ merge_palettes.py   重建 palettes.json（从 vendor\pixelmon 的 GPL 读）
 │  └─ import_presets.py   重建 presets.json（从 vendor\pixelmon 的 presets 读）
+├─ workflows\
+│  └─ 18-pixel-rdflow64.json  RD Flow 64 的 API 工作流模板
 ├─ vendor\pixelmon\    pixelmon 源码（CLI 通道直接调用；调色板 / 预设 / 网格吸附另被工作台复用）
 ├─ logs\               启动器 / ComfyUI / 服务日志
 ├─ assets\
@@ -301,6 +332,14 @@ pixel-workbench\
 | pixelmon CLI（SSD-1B + pixel_art_xl，20 步，64px） | 47.8 秒/张，调色板 ENDESGA-32 生效 |
 | pixelmon 通道（页面点击） | 通过：约 50 秒出图，自动抠底，结果 64×64 透明底 |
 | pixelmon 四向 + 行走/攻击（128px，16 步） | 通过：52 帧约 45 分钟；四向 4×1、walk/attack 6×4、atlas、ZIP 自动生成；左向由右向镜像 |
+| RD Flow 64（16 步，`fengshen`，透明底） | 通过：64×64、约 40 秒/张；质量门 21 色 / 越界 0 / 描边 88.5% / 半透明 0 |
+| RD Flow 多 seed（20261202、42） | 通过：两张均 PASS（22 色 / 越界 0），带标签对比图 130×78 |
+| 多 seed 对比拼表（2×2 + 标签） | 通过：140×158、4 帧、每格 14px 标签条，atlas `label_h=14` |
+| Aseprite 导出（双格式 + 两行动作） | 通过：4 帧、2 个 `frameTags`；duration 167/167/100/100ms 与 6/10fps 一致 |
+| `tools/verify_atlas.py` | 通过：PNG 尺寸、帧矩形、帧数、sourceSize、duration、tags 全部自洽 |
+| 质量门批量体检（3 张） | 通过：0/3 PASS，CSV 落盘；放大图、越界色、孤立像素均给出中文原因 |
+| 用量台账（5 次：3 成 2 败） | 通过：`total=5 / ok=3 / fail=2`，按通道聚合与最近 15 条正确 |
+| 409 / 400 拦截 | 通过：4× 预览 `/api/process` 返回 409；含放大帧 `/api/sheet` 返回 400 + bad_frames，force 后 200 |
 
 ---
 

@@ -11,7 +11,7 @@ from collections import deque
 from io import BytesIO
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PALETTES_PATH = os.path.join(HERE, "palettes.json")
@@ -526,9 +526,10 @@ def color_count(im):
 
 
 # ---------------------------------------------------------------- 精灵表
-def make_sheet(frames, cols=None, cell=None, pad=0, bg=(0, 0, 0, 0), fit="contain"):
+def make_sheet(frames, cols=None, cell=None, pad=0, bg=(0, 0, 0, 0), fit="contain", labels=None):
     """
     frames: list[Image] 已处理好的同尺寸帧（或不同尺寸，用 cell 统一）
+    labels: 可选，每格顶部画 14px 标签条（多 seed 对比用）；atlas 帧区仍对准画作本体
     返回 (sheet_image, atlas_dict)
     """
     if not frames:
@@ -543,32 +544,86 @@ def make_sheet(frames, cols=None, cell=None, pad=0, bg=(0, 0, 0, 0), fit="contai
         cols = int(round(np.sqrt(n))) or 1
     rows = -(-n // cols)
 
+    lh = 14 if labels else 0
     sw = cols * cw + (cols - 1) * pad
-    sh = rows * ch + (rows - 1) * pad
+    sh = rows * (ch + lh) + (rows - 1) * pad
     sheet = Image.new("RGBA", (sw, sh), bg)
+    draw = ImageDraw.Draw(sheet) if labels else None
+    font = None
+    if labels:
+        try:
+            font = ImageFont.load_default(size=10)
+        except Exception:
+            font = ImageFont.load_default()
 
     frames_meta = []
     for i, f in enumerate(frames):
         r, c = divmod(i, cols)
         x = c * (cw + pad)
-        y = r * (ch + pad)
+        y = r * (ch + lh + pad)
+        if labels:
+            label = str(labels[i] if i < len(labels) else (i + 1))
+            draw.rectangle([x, y, x + cw - 1, y + lh - 1], fill=(22, 29, 41, 255))
+            draw.text((x + 3, y + 1), label[:24], fill=(196, 208, 224, 255), font=font)
         fw, fh = f.size
         if fit == "contain" and (fw != cw or fh != ch):
             ratio = min(cw / fw, ch / fh)
             f = f.resize((max(1, int(fw * ratio)), max(1, int(fh * ratio))), Image.LANCZOS)
             fw, fh = f.size
         ox = x + (cw - fw) // 2
-        oy = y + (ch - fh) // 2
+        oy = y + lh + (ch - fh) // 2
         sheet.alpha_composite(f, (ox, oy))
-        frames_meta.append({"index": i, "x": x, "y": y, "w": cw, "h": ch,
+        frames_meta.append({"index": i, "x": x, "y": y + lh, "w": cw, "h": ch,
                             "row": r, "col": c})
 
     atlas = {
-        "meta": {"size": {"w": sw, "h": sh}, "cell": {"w": cw, "h": ch},
-                 "cols": cols, "rows": rows, "padding": pad, "count": n},
+        "meta": {"size": {"w": sw, "h": sh}, "cell": {"w": cw, "h": ch + lh},
+                 "cols": cols, "rows": rows, "padding": pad, "count": n,
+                 "label_h": lh},
         "frames": frames_meta,
     }
     return sheet, atlas
+
+
+def to_aseprite_json(atlas, image_name, fps=8, version="1.4.0", scale=1):
+    """把 atlas 转成 Aseprite 的 JSON 格式（frames 为对象，含 frameTags）。"""
+    meta = atlas.get("meta") or {}
+    size = meta.get("size") or {}
+    scale = max(1, int(scale or 1))
+    stem = os.path.splitext(os.path.basename(image_name))[0]
+    default_fps = float(fps or 8)
+    fps_by_idx = {}
+    for a in atlas.get("animations") or []:
+        f = float(a.get("fps") or default_fps)
+        for idx in a.get("frames") or []:
+            fps_by_idx[idx] = f
+
+    frames = {}
+    for fr in atlas.get("frames") or []:
+        i = fr.get("index", 0)
+        x, y = fr.get("x", 0) * scale, fr.get("y", 0) * scale
+        w, h = fr.get("w", 0) * scale, fr.get("h", 0) * scale
+        dur = max(10, int(round(1000.0 / fps_by_idx.get(i, default_fps))))
+        frames["%s_%d.aseprite" % (stem, i)] = {
+            "frame": {"x": x, "y": y, "w": w, "h": h},
+            "rotated": False, "trimmed": False,
+            "spriteSourceSize": {"x": 0, "y": 0, "w": w, "h": h},
+            "sourceSize": {"w": w, "h": h},
+            "duration": dur,
+        }
+
+    tags = []
+    for a in atlas.get("animations") or []:
+        idxs = a.get("frames") or []
+        if not idxs:
+            continue
+        tags.append({"name": a.get("name") or "anim", "from": min(idxs), "to": max(idxs),
+                     "direction": "forward"})
+    return {"frames": frames,
+            "meta": {"app": "pixel-workbench", "version": version,
+                     "image": image_name, "format": "RGBA8888",
+                     "size": {"w": size.get("w", 0) * scale, "h": size.get("h", 0) * scale},
+                     "scale": str(scale), "frameTags": tags}}
 
 
 # ---------------------------------------------------------------- IO 辅助
