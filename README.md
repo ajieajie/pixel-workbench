@@ -59,6 +59,13 @@ copy config.example.json config.json   # 按自己的 ComfyUI / 模型 / Token �
 
 > 打开方式：双击 `像素工作台.html` 就行。服务没起时页面会自己调 `pwbench://` 把工作台和 ComfyUI 一起拉起来；ComfyUI 冷启动的 60–120 秒里页面每 5 秒探一次，连上后自动灌入底模 / LoRA / pixelmon 信息并点亮状态灯，不用手动点「重新连接」。
 
+### v1.3 新增
+
+- 新增 `quality.py` 质量门：把像素教材里的硬规则变成 10 项可判定指标（整数倍网格、用色预算、调色板越界、半透明、孤立像素、描边覆盖、剪影空洞、边缘裁切、alpha 覆盖、尺寸），自动识别 2/3/4/6/8/16× 放大图并降回 1× 再算
+- 新接口 `POST /api/quality`（只算不写盘）；`/api/process` 的响应多一个 `quality` 字段
+- 「导出」栏新增「质量门」一行：通过显示色数/描边/孤立摘要，不通过直接列待修项
+- 规则来源：`Pixel Logic`、`So you want to learn pixel art?` 与像素教材通用检查项，详见 `资源接入评估.md`
+
 ### v1.2 新增
 
 - 全新的 `launcher.ps1` 统一启动器：`$args` 冲突、中文编码、并发重复启动、启动顺序四个问题已修

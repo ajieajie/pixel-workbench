@@ -34,10 +34,12 @@ import numpy as np
 from PIL import Image
 
 import pipeline
+import quality
 import sprite_anim
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 ASSET_DIR = os.path.join(BASE, "assets")
+TOOLS_DIR = os.path.join(BASE, "tools")
 for sub in ("gen", "out", "sheet", "refs"):
     os.makedirs(os.path.join(ASSET_DIR, sub), exist_ok=True)
 
@@ -468,6 +470,13 @@ def pool_generate(prompt, size, provider="auto", jid=None):
 # ------------------------------------------------------------ pixelmon CLI 通道
 PX_DIR = os.path.join(BASE, "vendor", "pixelmon")
 PX_SCRIPT = os.path.join(PX_DIR, "pixelmon.py")
+
+def _px_env():
+    e = dict(os.environ)
+    e["PYTHONIOENCODING"] = "utf-8"
+    e["PYTHONUTF8"] = "1"
+    return e
+
 _PX_PALETTES = None
 
 
@@ -496,7 +505,7 @@ def pixelmon_palettes():
     return _PX_PALETTES
 
 
-def pixelmon_generate(prompt, size, palette_key, seed, steps, ckpt, lora, jid, style=None):
+def pixelmon_generate(prompt, size, palette_key, seed, steps, ckpt, lora, jid, style=None, opts=None):
     """调用 vendor\\pixelmon\\pixelmon.py，返回出图 Image。"""
     from PIL import Image
     pal = pixelmon_palettes()
@@ -522,9 +531,38 @@ def pixelmon_generate(prompt, size, palette_key, seed, steps, ckpt, lora, jid, s
            "--no-open"]
     if style:
         cmd += ["--style", style]
+
+    # --- 像素后处理：与 CLI 同名参数一一对应（v4 对照里验证过的组合）---
+    opts = opts or {}
+
+    def _px_path(key, label):
+        raw = (opts.get(key) or "").strip().strip('"')
+        if not raw:
+            return None
+        p = raw if os.path.isabs(raw) else os.path.join(BASE, raw)
+        if not os.path.isfile(p):
+            raise ValueError("%s不存在：%s" % (label, raw))
+        return p
+
+    init = _px_path("init", "基底图")
+    if init:
+        dn = max(0.05, min(1.0, float(opts.get("denoise") or 0.35)))
+        cmd += ["--init", init, "--denoise", str(dn)]
+    ref = _px_path("palette_from", "取色参考图")
+    if ref:
+        if "--palette" in cmd:                       # pixelmon 不允许 --palette 与 --palette-from 并存
+            i = cmd.index("--palette")
+            del cmd[i:i + 2]
+        cmd += ["--palette-from", ref, "--palette-max",
+                str(max(2, min(256, int(opts.get("palette_max") or 24))))]
+    if opts.get("snap"):
+        cmd += ["--snap-pixels", "--snap-method", (opts.get("snap_method") or "unfake")]
+        cmd += ["--smooth", (opts.get("smooth") or "none")]
+    if opts.get("despeckle") is not None:
+        cmd += ["--despeckle", str(max(0, min(64, int(opts.get("despeckle") or 0))))]
     job_update(jid, msg="pixelmon 渲染中（本机约 50 秒）…")
     proc = subprocess.run(cmd, cwd=PX_DIR, capture_output=True, text=True,
-                          timeout=420, encoding="utf-8", errors="replace")
+                          timeout=420, encoding="utf-8", errors="replace", env=_px_env())
     pngs = []
     for root, _, files in os.walk(tmp):
         for fn in files:
@@ -534,14 +572,64 @@ def pixelmon_generate(prompt, size, palette_key, seed, steps, ckpt, lora, jid, s
         tail = ((proc.stdout or "") + "\n" + (proc.stderr or ""))[-400:]
         raise RuntimeError("pixelmon 没有产出图片：" + tail.strip().replace("\n", " ")[:320])
     im = pipeline.open_image(max(pngs, key=os.path.getmtime))
+
+    # --- v5：生成后的后处理链（px_polish：稀有杂色/去噪/暗部三层/内描边/豹纹）---
+    post_ops = [o.strip() for o in str(opts.get("post_ops") or "").split(",") if o.strip()]
+    if post_ops:
+        allowed = {"rare", "desp", "dark", "outline", "leopard"}
+        bad = [o for o in post_ops if o not in allowed]
+        if bad:
+            raise ValueError("不支持的后处理：" + ", ".join(bad))
+        job_update(jid, msg="后处理：%s…" % ",".join(post_ops))
+        src_png = os.path.join(tmp, "_post_in.png")
+        dst_png = os.path.join(tmp, "_post_out.png")
+        im.convert("RGB").save(src_png)
+        pcmd = [sys.executable, os.path.join(TOOLS_DIR, "px_polish.py"),
+                "--in", src_png, "--out", tmp, "--tag", "post",
+                "--ops", ",".join(post_ops), "--reduce", str(im.size[0])]
+        spots = (opts.get("post_spots") or "").strip()
+        if spots:
+            pcmd += ["--spots", spots]
+        pproc = subprocess.run(pcmd, capture_output=True, text=True,
+                               timeout=300, encoding="utf-8", errors="replace")
+        cand = os.path.join(tmp, "post_%d.png" % im.size[0])
+        if not os.path.isfile(cand):
+            cand = dst_png if os.path.isfile(dst_png) else None
+        if cand:
+            im = pipeline.open_image(cand)
+        else:
+            raise RuntimeError("后处理失败：" + ((pproc.stderr or pproc.stdout or "")[-240:]).strip())
+
     # pixelmon 默认铺一层纯色底（透明底要走它自己的 --transparent，需要额外模型），这里按四角颜色抠掉
     if im.mode != "RGBA" or im.getchannel("A").getextrema()[0] == 255:
-        im = pipeline.remove_background(im, tol=24, mode="corners", local_tol=6, max_dist=90)
-        # flood fill 进不去的夹角缝隙再按底色补一刀
+        # v4 教训：锚图底色与脸部亮肤色同色，宽松泛洪会把额头抠成透明 → 必须严格 + 只保留与四边连通
+        im = pipeline.remove_background(im, tol=12, mode="corners", local_tol=0, max_dist=14)
         bg = np.array(im.getpixel((0, 0))[:3], dtype=np.int16)
         rgb = np.array(im.convert("RGB"), dtype=np.int16)
         a = np.array(im.getchannel("A"))
         a[np.abs(rgb - bg).sum(axis=2) < 14] = 0
+        # 只信"从画布四边能走到的透明"，被围住的同色区（脸）恢复为不透明
+        h, w = a.shape
+        from collections import deque
+        seen = np.zeros((h, w), dtype=bool)
+        dq = deque()
+        for x in range(w):
+            for y in (0, h - 1):
+                if a[y, x] == 0 and not seen[y, x]:
+                    seen[y, x] = True
+                    dq.append((x, y))
+        for y in range(h):
+            for x in (0, w - 1):
+                if a[y, x] == 0 and not seen[y, x]:
+                    seen[y, x] = True
+                    dq.append((x, y))
+        while dq:
+            x, y = dq.popleft()
+            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if 0 <= nx < w and 0 <= ny < h and not seen[ny, nx] and a[ny, nx] == 0:
+                    seen[ny, nx] = True
+                    dq.append((nx, ny))
+        a = np.where(seen, 0, 255).astype(np.uint8)
         out = im.copy()
         out.putalpha(Image.fromarray(a))
         im = pipeline.binarize_alpha(out, 128)
@@ -572,7 +660,7 @@ def run_sprite_anim(jid, req):
         if bad:
             raise ValueError("不支持的动作：" + ", ".join(bad))
         moves = moves[:2] or ["walk", "attack"]
-        size = max(32, min(128, int(req.get("px_size") or 128)))
+        size = max(32, min(256, int(req.get("px_size") or 128)))
         seed = int(req.get("seed", -1))
         if seed < 0:
             seed = np.random.randint(0, 2 ** 31 - 1)
@@ -610,7 +698,7 @@ def run_sprite_anim(jid, req):
             logf.write(" ".join(cmd) + "\n\n")
             logf.flush()
             proc = subprocess.Popen(cmd, cwd=PX_DIR, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                    text=True, encoding="utf-8", errors="replace", bufsize=1)
+                                    text=True, encoding="utf-8", errors="replace", bufsize=1, env=_px_env())
             done = 0
             last = time.time()
             for line in proc.stdout:
@@ -726,7 +814,7 @@ def run_generation(jid, req):
                                            req.get("steps") or cfgroot["comfy_steps"],
                                            req.get("ckpt") or "SSD-1B.safetensors",
                                            req.get("lora") or "pixel_art_xl.safetensors", jid,
-                                           req.get("px_style"))
+                                           req.get("px_style"), req.get("px_opts"))
                     p = save_png(im, "gen", "px_" + time.strftime("%H%M%S") + "_" + uuid.uuid4().hex[:4])
                 else:
                     raise ValueError("未知后端: " + backend)
@@ -1058,6 +1146,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.api_process(body)
                 return
 
+            if path == "/api/quality":
+                self.api_quality(body)
+                return
+
             if path == "/api/sheet":
                 self.api_sheet(body)
                 return
@@ -1109,10 +1201,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": False, "error": str(e)}, 500)
 
     # ---------- 业务
+    def api_quality(self, body):
+        """质量门：对任意一张图跑指标与规则判定，不写盘。"""
+        im = load_any(body.get("src"))
+        pal = body.get("palette")
+        if not pal and isinstance(body.get("cfg"), dict):
+            pal = (body["cfg"].get("quantize") or {}).get("palette")
+        self.send_json({"ok": True, "quality": quality.check(im, pal)})
+
     def api_process(self, body):
         im = load_any(body.get("src"))
         cfg = body.get("cfg") or {}
         out = pipeline.process(im, cfg)
+        q = quality.check(out, (cfg.get("quantize") or {}).get("palette"))
         scale = int(body.get("scale", 8) or 8)
         preview = pipeline.upscale(out, scale) if scale > 1 else out
 
@@ -1123,6 +1224,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True,
                             "preview_data": pipeline.data_url(preview),
                             "colors": pipeline.color_count(out),
+                            "quality": q,
                             "w": out.width, "h": out.height})
             return
 
@@ -1136,6 +1238,7 @@ class Handler(BaseHTTPRequestHandler):
                         "preview": {"path": os.path.relpath(pprev, BASE).replace("\\", "/"),
                                     "url": rel_url(pprev), "w": preview.width, "h": preview.height},
                         "colors": pipeline.color_count(out),
+                        "quality": q,
                         "mode": out.mode})
 
     def api_sheet(self, body):

@@ -348,7 +348,9 @@ select{cursor:pointer;appearance:none;background-image:linear-gradient(45deg,tra
             <div class="field"><label>成品尺寸</label>
               <select id="sel-px-size">
                 <option value="32">32×32</option><option value="48">48×48</option>
-                <option value="64" selected>64×64</option><option value="128">128×128</option></select></div>
+                <option value="64" selected>64×64</option><option value="128">128×128</option>
+                <option value="160">160×160</option><option value="192">192×192</option>
+                <option value="256">256×256</option></select></div>
             <div class="field"><label>调色板</label><select id="sel-px-pal"></select></div>
           </div>
           <div class="field"><label>风格</label>
@@ -362,6 +364,45 @@ select{cursor:pointer;appearance:none;background-image:linear-gradient(45deg,tra
               <option value="cute">cute · Q 版</option>
             </select></div>
           <div class="hint">走 vendor\pixelmon 的原生管线（SDXL 底模 + 像素 LoRA + 内置调色板）；本机约 50 秒一张，需要 ComfyUI 在 8188 运行。</div>
+          <div class="row">
+            <div class="field"><label>基底图（可选）</label>
+              <input type="text" id="in-px-init" placeholder="assets/out/shengongbao_512_v4.png"></div>
+            <div class="field"><label>重制强度</label>
+              <input type="number" id="in-px-denoise" value="0.35" min="0.05" max="1" step="0.05"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>网格吸附</label>
+              <select id="sel-px-snap">
+                <option value="1" selected>开 unfake（推荐）</option>
+                <option value="0">关</option>
+              </select></div>
+            <div class="field"><label>预降采样平滑</label>
+              <select id="sel-px-smooth">
+                <option value="none" selected>none（保眼白）</option>
+                <option value="mode">mode</option>
+                <option value="median">median</option>
+              </select></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>去杂色</label>
+              <input type="number" id="in-px-despeckle" value="0" min="0" max="8" step="1"></div>
+            <div class="field"><label>取色参考图</label>
+              <input type="text" id="in-px-palette-from" placeholder="留空=用上面的调色板"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>出图后处理（可多选）</label>
+              <select id="sel-px-post" multiple size="5">
+                <option value="rare">rare 稀有杂色并入</option>
+                <option value="desp">desp 四邻域去孤立点</option>
+                <option value="dark">dark 暗部按位置分层（袍/须/帽）</option>
+                <option value="outline">outline 内描边 1px</option>
+                <option value="leopard">leopard 豹纹斑（需填坐标）</option>
+              </select></div>
+            <div class="field"><label>豹纹坐标</label>
+              <input type="text" id="in-px-post-spots" placeholder="x:y:w:h;x:y:w:h">
+              <div class="hint" style="margin-top:4px">坐标按当前输出尺寸填，例如 256 档 <code>99:62:2:3;152:64:2:3</code></div></div>
+          </div>
+          <div class="hint">后处理三件套：基底图 + denoise 0.35 保住设计；unfake 网格吸附还原真实像素块；取色参考图让新图沿用同一套 24 色（比固定 32 色更贴角色）。128 建议先出 256 母版再精降。后处理里的 desp 只在母版阶段用——128 档再跑会吃掉 1px 眼白。</div>
           <div class="switch" id="sw-px-anim">
             <div><div class="t">四向 + 动作帧</div><div class="s">四向 turnaround + 每方向动作条，约 20–40 分钟</div></div>
             <div class="toggle"></div>
@@ -556,6 +597,10 @@ select{cursor:pointer;appearance:none;background-image:linear-gradient(45deg,tra
         <div class="field">
           <label>输出尺寸</label>
           <div class="hint" id="out-dim">—</div>
+        </div>
+        <div class="field" id="proc-quality-field" style="display:none">
+          <label>质量门 <span class="val" id="proc-quality-badge">—</span></label>
+          <div class="hint" id="proc-quality-msg" style="white-space:normal;line-height:1.5"></div>
         </div>
         <button class="btn primary block" id="btn-proc-save">保存到素材库</button>
         <button class="btn block" id="btn-proc-download">下载 PNG</button>
@@ -1332,6 +1377,18 @@ function readGenParams() {
     px_size: $('#sel-px-size') ? +$('#sel-px-size').value : 64,
     px_palette: $('#sel-px-pal') ? $('#sel-px-pal').value : 'endesga32',
     px_style: $('#sel-px-style') ? $('#sel-px-style').value : '',
+    px_opts: {
+      init: $('#in-px-init') ? $('#in-px-init').value.trim() : '',
+      denoise: $('#in-px-denoise') ? +$('#in-px-denoise').value : 0.35,
+      snap: $('#sel-px-snap') ? $('#sel-px-snap').value === '1' : true,
+      snap_method: 'unfake',
+      smooth: $('#sel-px-smooth') ? $('#sel-px-smooth').value : 'none',
+      despeckle: $('#in-px-despeckle') ? +$('#in-px-despeckle').value : 0,
+      palette_from: $('#in-px-palette-from') ? $('#in-px-palette-from').value.trim() : '',
+      palette_max: 24,
+      post_ops: $('#sel-px-post') ? Array.from($('#sel-px-post').selectedOptions).map(o => o.value).join(',') : '',
+      post_spots: $('#in-px-post-spots') ? $('#in-px-post-spots').value.trim() : ''
+    },
     px_anim: $('#sw-px-anim') ? $('#sw-px-anim').classList.contains('on') : false,
     px_moves: $('#sel-px-moves') ? $('#sel-px-moves').value : 'walk,attack',
     px_dirs: 4,
@@ -1744,11 +1801,30 @@ async function doProcRefresh() {
     S.proc.info = { w: r.w, h: r.h, colors: r.colors };
     $('#proc-colors').textContent = r.colors + ' 色';
     $('#out-dim').textContent = r.w + '×' + r.h + ' → ' + (r.w * S.proc.scale) + '×' + (r.h * S.proc.scale) + ' px';
+    renderQuality(r.quality);
   } catch (e) {
     if (seq !== S.proc.reqSeq) return;
     stage.innerHTML = '<div class="ph">处理失败：' + esc(e.message) + '</div>';
   }
 }
+
+function renderQuality(q) {
+  const field = $('#proc-quality-field');
+  if (!field) return;
+  if (!q) { field.style.display = 'none'; return; }
+  field.style.display = 'block';
+  const badge = $('#proc-quality-badge');
+  const msg = $('#proc-quality-msg');
+  badge.textContent = q.ok ? '通过' : (q.warnings.length + ' 项待修');
+  badge.style.color = q.ok ? '#4ade80' : '#f87171';
+  if (q.ok) {
+    msg.textContent = (q.grid > 1 ? '1× 网格正常，' : '') + q.colors + ' 色 / 预算 ' + q.color_budget +
+      ' · 描边 ' + q.outline_ratio + '% · 孤立 ' + q.isolated_pct + '%';
+    msg.style.color = '';
+  } else {
+    msg.textContent = q.warnings.join('；');
+    msg.style.color = '#fca5a5';
+  }}
 
 async function procSave() {
   if (!S.proc.src) return toast('先选一张图', true);
