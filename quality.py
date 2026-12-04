@@ -216,6 +216,118 @@ def check(im, palette_key=None, palette=None):
     }
 
 
+def check_stack(folder, palette_key=None):
+    """切片序列的质量门：和单图口径分开，别混用。
+
+    单图那套「孤立像素 / 描边覆盖」在切片上会全场误报；
+    这里只查层数、等尺寸、越界色、半透明、悬空、轴心漂移、边缘裁切。
+    """
+    import json
+    import os
+
+    from PIL import Image
+
+    meta = {}
+    try:
+        with open(os.path.join(folder, "stack.json"), "r", encoding="utf-8") as f:
+            meta = json.load(f)
+    except Exception:
+        pass
+
+    files = meta.get("files") or []
+    if not files:
+        files = sorted(n for n in os.listdir(folder) if n.startswith("layer_") and n.endswith(".png"))
+
+    layers = []
+    for n in files:
+        p = os.path.join(folder, n)
+        if os.path.isfile(p):
+            layers.append(np.array(Image.open(p).convert("RGBA")))
+    if not layers:
+        return {"ok": False, "mode": "stack", "layers": 0,
+                "warnings": ["没有可读的切片"]}
+
+    sizes = {(a.shape[1], a.shape[0]) for a in layers}
+    cell = layers[0].shape[1]
+
+    areas, centers = [], []
+    semi = 0
+    edge = False
+    colors = set()
+    for a in layers:
+        alpha = a[:, :, 3]
+        solid = alpha > 0
+        semi += int(((alpha > 0) & (alpha < 255)).sum())
+        if solid.any():
+            ys, xs = np.where(solid)
+            areas.append(int(solid.sum()))
+            centers.append((float(xs.min() + xs.max()) / 2.0, float(ys.min() + ys.max()) / 2.0))
+            colors.update(map(tuple, np.unique(a[:, :, :3][solid], axis=0).tolist()))
+        else:
+            areas.append(0)
+            centers.append((None, None))
+        if _edge_touch(solid):
+            edge = True
+
+    # 悬空：上层明显比下层宽（顶部 1/4 算屋檐，不判）
+    overhang = 0
+    limit = max(1, int(len(areas) * 0.75))
+    for i in range(1, limit):
+        prev, cur = areas[i - 1], areas[i]
+        if prev >= 8 and cur > prev * 1.5:
+            overhang += 1
+
+    xs = [c[0] for c in centers if c[0] is not None]
+    drift = round(max(xs) - min(xs), 1) if xs else 0.0
+
+    pal_key = palette_key or meta.get("palette")
+    pal = palette_rgb(pal_key)
+    off = 0
+    if pal is not None and colors:
+        arr = np.array(list(colors), dtype=np.int32)
+        d = np.sqrt(((arr[:, None, :] - pal[None, :, :]) ** 2).sum(2))
+        off = int((d.min(1) > OUTLINE_SLACK).sum())
+
+    budget = 24 if cell <= 64 else 32
+    warns = []
+    if len(sizes) > 1:
+        warns.append("切片尺寸不一致：%s" % sorted(sizes))
+    if not 6 <= len(layers) <= 96:
+        warns.append("层数 %d 不在 6–96 的合理区间" % len(layers))
+    if len(layers) > 64:
+        warns.append("层数 %d 超过 64，切片体积与烘焙时间都会明显变大" % len(layers))
+    if semi:
+        warns.append("有 %d 个半透明像素，切片必须二值 alpha" % semi)
+    if off:
+        warns.append("有 %d 个颜色不在调色板 %s 内" % (off, pal_key))
+    if len(colors) > budget:
+        warns.append("用色 %d 超出 %dpx 切片预算 %d" % (len(colors), cell, budget))
+    if overhang:
+        warns.append("有 %d 层明显悬空（上层比下层宽 50%% 以上）" % overhang)
+    if drift > cell * 0.35:
+        warns.append("轮廓重心横向偏移 %.1fpx（%dpx 画布的 %.0f%%），检查是否整体跑偏"
+                     % (drift, cell, drift / max(1, cell) * 100))
+    if edge:
+        warns.append("主体贴上/左/右边缘，可能被裁切")
+
+    return {
+        "ok": not warns,
+        "mode": "stack",
+        "layers": len(layers),
+        "cell": [cell, layers[0].shape[0]],
+        "size_consistent": len(sizes) == 1,
+        "colors": len(colors),
+        "color_budget": budget,
+        "off_palette": off,
+        "semi_alpha": semi,
+        "overhang": overhang,
+        "pivot_drift": drift,
+        "edge_touch": edge,
+        "palette": pal_key,
+        "warnings": warns,
+    }
+
+
 def despeckle(im, max_island=1):
     """去掉孤立杂点：复用 pipeline.clean_speckles（书中 no stray pixels 的直接实现）。"""
     return pipeline.clean_speckles(im.convert("RGBA"), int(max_island))

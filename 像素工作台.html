@@ -133,6 +133,7 @@ select{cursor:pointer;appearance:none;background-image:linear-gradient(45deg,tra
 .card:hover{border-color:#3a4a60;transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.35)}
 .card .thumb{height:150px;display:grid;place-items:center;padding:8px;cursor:pointer}
 .card .thumb img{max-width:100%;max-height:100%;object-fit:contain}
+.card .thumb canvas{max-width:100%;max-height:100%;image-rendering:pixelated}
 .card .meta{padding:6px 8px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:6px}
 .card .meta .nm{font-size:10.5px;color:var(--dim);font-family:var(--mono);overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap}
@@ -140,6 +141,12 @@ select{cursor:pointer;appearance:none;background-image:linear-gradient(45deg,tra
 .card .acts .btn{flex:1;padding:3px 2px;font-size:10px}
 .card .badge{position:absolute;top:6px;left:6px;padding:1px 5px;border-radius:3px;font-size:9px;
   font-family:var(--mono);background:rgba(9,12,18,.85);border:1px solid var(--line2);color:var(--dim)}
+/* Stack Flow 旋转预览 */
+.stk-stage{display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;
+  background:repeating-conic-gradient(#131a24 0 25%,#0d1219 0 50%) 0 0/16px 16px;padding:10px}
+.stk-stage canvas{width:320px;height:320px;max-width:100%;image-rendering:pixelated}
+.stk-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.stk-bar .field{flex:1;min-width:120px}
 .empty{border:1px dashed var(--line2);border-radius:8px;padding:44px 20px;text-align:center;
   color:var(--dim2);font-size:12px;line-height:1.9}
 .empty .big{font-size:26px;color:#2c3a4c;display:block;margin-bottom:8px}
@@ -293,6 +300,7 @@ select{cursor:pointer;appearance:none;background-image:linear-gradient(45deg,tra
     <div class="chip" id="st-comfy"><i class="dot"></i>ComfyUI <span class="v">检测中</span></div>
     <div class="chip" id="st-pl"><i class="dot"></i>PixelLab <span class="v">—</span></div>
     <div class="chip" id="st-poll"><i class="dot"></i>Pollinations <span class="v">—</span></div>
+    <div class="chip" id="st-stack"><i class="dot"></i>Stack <span class="v">—</span></div>
   </div>
   <button class="btn ghost sm" id="btn-reconnect">重新连接</button>
   <a class="btn ghost sm" id="btn-manual" href="使用手册.html" target="_blank">使用手册</a>
@@ -338,6 +346,7 @@ select{cursor:pointer;appearance:none;background-image:linear-gradient(45deg,tra
             <button data-b="code">纯代码</button>
             <button data-b="pixelmon">pixelmon</button>
             <button data-b="rdflow">RD Flow</button>
+            <button data-b="stack">Stack Flow</button>
           </div>
           <div class="hint" id="backend-hint">本地 ComfyUI：无限量、完全离线、可商用。首次需确保 ComfyUI 已启动。</div>
         </div>
@@ -537,6 +546,35 @@ select{cursor:pointer;appearance:none;background-image:linear-gradient(45deg,tra
             <div class="field" style="flex:0 0 96px"><button class="btn sm block" id="btn-rdf-warm" type="button">预热权重</button></div>
           </div>
           <div class="hint" id="rdf-hint" style="margin-top:6px">RD Flow 64 直出原生像素，短句会自动补长描述。首次约 25 秒/张，预热后更快；权重缺失时可一键降级到「本地」。</div>
+        </div>
+
+        <div id="stack-params" style="display:none">
+          <div class="row">
+            <div class="field"><label>配方</label><select id="sel-stk-kind"></select></div>
+            <div class="field" style="flex:0 0 88px"><label>切片</label>
+              <select id="sel-stk-size">
+                <option value="32">32px</option>
+                <option value="48">48px</option>
+                <option value="64" selected>64px</option>
+                <option value="96">96px</option>
+              </select>
+            </div>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <div class="field"><label>调色板</label><select id="sel-stk-pal"></select></div>
+            <div class="field" style="flex:0 0 84px"><label>数量</label>
+              <select id="in-stk-count"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+            </div>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <div class="field"><label>方向表 <span class="val" id="stk-ang-v">16</span></label>
+              <input type="range" id="in-stk-angles" min="0" max="32" step="8" value="16">
+            </div>
+            <div class="field"><label>压缩 <span class="val" id="stk-sq-v">0.75</span></label>
+              <input type="range" id="in-stk-squash" min="0.4" max="1" step="0.05" value="0.75">
+            </div>
+          </div>
+          <div class="hint" id="stk-hint" style="margin-top:6px">体素体积 → 水平切片 → 自动烘方向表。零模型、零显存，单件约 0.5 秒；方向表填 0 就只出切片条。</div>
         </div>
 
         <div class="switch" id="sw-auto">
@@ -905,6 +943,27 @@ input[type=color]{width:100%;height:30px;background:#0b1017;border:1px solid var
   </div>
 </div>
 
+<div class="mask" id="mask-stack">
+  <div class="modal wide">
+    <div class="modal-h"><h3 id="stk-title">Stack Flow 旋转预览</h3><button class="x" data-close="mask-stack">×</button></div>
+    <div class="modal-b">
+      <div class="stk-stage"><canvas id="stk-canvas" width="320" height="320"></canvas></div>
+      <div class="stk-bar">
+        <div class="field"><label>朝向 <span class="val" id="stk-deg-v">0°</span></label>
+          <input type="range" id="stk-angle" min="0" max="15" step="1" value="0"></div>
+        <div class="field"><label>缩放 <span class="val" id="stk-zoom-v">1.4×</span></label>
+          <input type="range" id="stk-zoom" min="0.6" max="2.4" step="0.1" value="1.4"></div>
+      </div>
+      <div class="hint" id="stk-meta">—</div>
+    </div>
+    <div class="modal-f">
+      <button class="btn" id="btn-stk-play">自动旋转</button>
+      <button class="btn" id="btn-stk-frame">导出当前帧</button>
+      <button class="btn primary" id="btn-stk-sheet">下载方向表</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 <script>
 /* ==================== 基础工具 ==================== */
@@ -1013,7 +1072,7 @@ async function startAutoBoot() {
       setChip('#st-poll', true, '', '免 key · 有限流');
       toast('本地服务已就绪');
       await loadConfig().catch(() => {});
-      await Promise.allSettled([loadPalettes(), loadModels(), loadAssets(), loadPresets(), loadProviders(), loadCodeKinds(), loadPixelmonInfo()]);
+      await Promise.allSettled([loadPalettes(), loadModels(), loadAssets(), loadPresets(), loadProviders(), loadCodeKinds(), loadPixelmonInfo(), loadStackKinds()]);
       // ComfyUI 还在冷启动时，继续自动探测，连上后自动补齐模型列表
       if (!st.comfyui.ok) watchComfyReady();
       return true;
@@ -1125,6 +1184,7 @@ async function refreshStatus() {
     S.pl = st.pixellab;
     if (S.gen.backend === 'pixellab') $('#backend-hint').textContent = backendHint('pixellab');
     setChip('#st-poll', true, '', '免 key · 有限流');
+    if (st.stack) setChip('#st-stack', st.stack.ok !== false, st.stack.ok !== false ? '就绪' : '异常', st.stack.msg || '');
     // ComfyUI 从“加载中”变“已连接”时自动补齐底模/LoRA/pixelmon 列表，用户不用点重新连接
     if (st.comfyui.ok && !prevComfyOk) {
       Promise.allSettled([loadModels(), loadPixelmonInfo()]);
@@ -1171,7 +1231,9 @@ async function loadPalettes() {
   fillPaletteSelect($('#sel-palette-gen'));
   fillPaletteSelect($('#sel-code-pal'));
   fillPaletteSelect($('#sel-rdf-pal'));
+  fillPaletteSelect($('#sel-stk-pal'));
   if ($('#sel-rdf-pal') && S.palettes.fengshen) $('#sel-rdf-pal').value = 'fengshen';
+  if ($('#sel-stk-pal') && S.palettes.fengshen) $('#sel-stk-pal').value = 'fengshen';
   restoreGenPrefs();
   buildStepsUI();
 }
@@ -1297,7 +1359,7 @@ function pickResult(node) {
 }
 /* ==================== 本地参数记忆 ==================== */
 const GEN_PREF_KEY = 'pixel-workbench.gen.v2';
-const GEN_PREF_IDS = ['in-prompt','in-negative','in-w','in-h','in-count','in-seed','in-steps','in-cfg','in-lora-w','sel-target','sel-palette-gen','in-rdf-steps','in-rdf-guide','sel-rdf-pal','sel-rdf-bg'];
+const GEN_PREF_IDS = ['in-prompt','in-negative','in-w','in-h','in-count','in-seed','in-steps','in-cfg','in-lora-w','sel-target','sel-palette-gen','in-rdf-steps','in-rdf-guide','sel-rdf-pal','sel-rdf-bg','sel-stk-kind','sel-stk-size','sel-stk-pal','in-stk-count','in-stk-angles','in-stk-squash'];
 let restoringPrefs = false;
 function genPrefs() {
   try { return JSON.parse(localStorage.getItem(GEN_PREF_KEY) || '{}'); } catch (e) { return {}; }
@@ -1320,7 +1382,7 @@ function restoreGenPrefs() {
   S.gen.auto = !!p.auto;
   $('#sw-auto').classList.toggle('on', S.gen.auto);
   $('#auto-params').style.display = S.gen.auto ? 'flex' : 'none';
-  [['#in-w','#w-v'],['#in-h','#h-v'],['#in-count','#cnt-v'],['#in-steps','#st-v'],['#in-cfg','#cfg-v'],['#in-lora-w','#lw-v'],['#in-rdf-steps','#rdf-steps-v'],['#in-rdf-guide','#rdf-guide-v']]
+  [['#in-w','#w-v'],['#in-h','#h-v'],['#in-count','#cnt-v'],['#in-steps','#st-v'],['#in-cfg','#cfg-v'],['#in-lora-w','#lw-v'],['#in-rdf-steps','#rdf-steps-v'],['#in-rdf-guide','#rdf-guide-v'],['#in-stk-angles','#stk-ang-v'],['#in-stk-squash','#stk-sq-v']]
     .forEach(([a,b]) => { if ($(a)) $(b).textContent = $(a).value; });
   $('#prompt-len').textContent = $('#in-prompt').value.length;
   restoringPrefs = false;
@@ -1338,7 +1400,8 @@ const BACKEND_HINTS = {
   pool: 'API 池：复用 studio 的密钥台账，按 usage_order 自动降级，失败换下一家。',
   code: '纯代码：不走模型也不联网，几何图元程序化绘制 + 调色板量化，秒级出图、结果可复现。',
   pixelmon: 'pixelmon：vendor 里的原生像素管线，SSD-1B + 像素 LoRA + 内置调色板，本机约 50 秒一张。',
-  rdflow: 'RD Flow 64：Diffusion 直出 64×64 原生像素，锁封神 24 色 + 透明底；本机约 25 秒/张，需 ComfyUI 与 rd-flow-64 权重。'
+  rdflow: 'RD Flow 64：Diffusion 直出 64×64 原生像素，锁封神 24 色 + 透明底；本机约 25 秒/张，需 ComfyUI 与 rd-flow-64 权重。',
+  stack: 'Stack Flow：体素体积切水平片，零模型零显存、纯本地；自动烘 2/8/16/32 方向表，单件约 0.5 秒，适合建筑、街具、载具、道具。'
 };
 
 function backendHint(b) {
@@ -1359,6 +1422,10 @@ function backendHint(b) {
     t = 'RD Flow 64：' + r.msg;
     if (!r.ok) t += '；生成时会提示降级到本地通用通道。';
   }
+  if (b === 'stack' && S.status && S.status.stack) {
+    const s = S.status.stack;
+    t = 'Stack Flow：' + s.msg + '；最近一次 ' + (s.last_kind ? s.last_kind + ' ' : '') + (s.last_ms || 0) + ' ms。';
+  }
   return t;
 }
 
@@ -1368,19 +1435,20 @@ function setBackendUI(backend) {
   $('#gen-mode').textContent = backend === 'comfyui' ? 'LOCAL'
     : backend === 'pixellab' ? 'CLOUD' : backend === 'pool' ? 'POOL'
     : backend === 'code' ? 'CODE' : backend === 'pixelmon' ? 'PX'
-    : backend === 'rdflow' ? 'RD64' : 'FREE';
+    : backend === 'rdflow' ? 'RD64' : backend === 'stack' ? 'STACK' : 'FREE';
   $('#backend-hint').textContent = backendHint(backend);
   $('#comfy-params').style.display = backend === 'comfyui' ? 'block' : 'none';
   $('#rdflow-params').style.display = backend === 'rdflow' ? 'block' : 'none';
+  $('#stack-params').style.display = backend === 'stack' ? 'block' : 'none';
   $('#pool-params').style.display = backend === 'pool' ? 'block' : 'none';
   $('#code-params').style.display = backend === 'code' ? 'block' : 'none';
   $('#px-params').style.display = backend === 'pixelmon' ? 'block' : 'none';
   const animOn = $('#sw-px-anim') && $('#sw-px-anim').classList.contains('on');
   if ($('#px-anim-params')) $('#px-anim-params').style.display = (backend === 'pixelmon' && animOn) ? 'block' : 'none';
-  $('#field-prompt').style.display = backend === 'code' ? 'none' : 'block';
-  $('#field-px-preset').style.display = ['code', 'rdflow'].includes(backend) ? 'none' : 'block';
-  $('#field-negative').style.display = ['code', 'rdflow'].includes(backend) ? 'none' : 'block';
-  $('#row-canvas').style.display = ['code', 'rdflow'].includes(backend) ? 'none' : 'flex';
+  $('#field-prompt').style.display = ['code', 'stack'].includes(backend) ? 'none' : 'block';
+  $('#field-px-preset').style.display = ['code', 'rdflow', 'stack'].includes(backend) ? 'none' : 'block';
+  $('#field-negative').style.display = ['code', 'rdflow', 'stack'].includes(backend) ? 'none' : 'block';
+  $('#row-canvas').style.display = ['code', 'rdflow', 'stack'].includes(backend) ? 'none' : 'flex';
 }
 
 async function loadProviders() {
@@ -1426,6 +1494,23 @@ async function loadCodeKinds() {
       '</optgroup>';
   } catch (e) {
     $('#sel-code-kind').innerHTML = '<option value="slime">史莱姆（slime）</option>';
+  }
+}
+
+async function loadStackKinds() {
+  try {
+    const r = await api('/api/stack/kinds', undefined, 'GET');
+    const items = r.items || [];
+    S.stackKinds = items;
+    const groups = {};
+    items.forEach(k => { (groups[k.cat || '其他'] = groups[k.cat || '其他'] || []).push(k); });
+    $('#sel-stk-kind').innerHTML = Object.entries(groups).map(([c, list]) =>
+      '<optgroup label="' + esc(c) + '">' + list.map(k =>
+        '<option value="' + k.id + '">' + esc(k.name) + ' · ' + k.layers + ' 层</option>').join('') + '</optgroup>').join('');
+    const p = genPrefs();
+    if (p.fields && p.fields['sel-stk-kind']) trySel($('#sel-stk-kind'), p.fields['sel-stk-kind']);
+  } catch (e) {
+    $('#sel-stk-kind').innerHTML = '<option value="neon_tower">霓虹小楼</option>';
   }
 }
 
@@ -1490,7 +1575,7 @@ function readGenParams() {
     ckpt: $('#sel-ckpt').value,
     lora: $('#sel-lora').value,
     lora_strength: +$('#in-lora-w').value,
-    auto_process: S.gen.auto && !['code', 'pixelmon', 'rdflow'].includes(S.gen.backend),
+    auto_process: S.gen.auto && !['code', 'pixelmon', 'rdflow', 'stack'].includes(S.gen.backend),
     provider: $('#sel-provider') ? $('#sel-provider').value : 'auto',
     code_kind: $('#sel-code-kind') ? $('#sel-code-kind').value : 'slime',
     code_size: $('#sel-code-size') ? +$('#sel-code-size').value : 64,
@@ -1519,6 +1604,12 @@ function readGenParams() {
     rdf_guidance: $('#in-rdf-guide') ? +$('#in-rdf-guide').value : 4,
     rdf_palette: $('#sel-rdf-pal') ? $('#sel-rdf-pal').value : 'fengshen',
     rdf_bg: $('#sel-rdf-bg') ? $('#sel-rdf-bg').value : 'transparent',
+    stack_kind: $('#sel-stk-kind') ? $('#sel-stk-kind').value : 'neon_tower',
+    stack_cell: $('#sel-stk-size') ? +$('#sel-stk-size').value : 64,
+    stack_palette: $('#sel-stk-pal') ? $('#sel-stk-pal').value : 'fengshen',
+    stack_count: $('#in-stk-count') ? +$('#in-stk-count').value : 1,
+    stack_angles: $('#in-stk-angles') ? +$('#in-stk-angles').value : 16,
+    stack_squash: $('#in-stk-squash') ? +$('#in-stk-squash').value : 0.75,
     target_size: +$('#sel-target').value,
     process_cfg: S.gen.auto ? {
       size: +$('#sel-target').value,
@@ -1530,7 +1621,7 @@ function readGenParams() {
 async function startGenerate(retry = false) {
   if (S.gen.busy) return;
   const p = retry && S.gen.lastParams ? S.gen.lastParams : readGenParams();
-  if (p.backend !== 'code' && !p.prompt && !(p.backend === 'pixelmon' && p.px_anim && p.px_ref)) return toast('先写提示词', true);
+  if (!['code', 'stack'].includes(p.backend) && !p.prompt && !(p.backend === 'pixelmon' && p.px_anim && p.px_ref)) return toast('先写提示词', true);
   if (p.backend === 'comfyui' && (!S.status || !S.status.comfyui || !S.status.comfyui.ok)) {
     await refreshStatus();
     if (!S.status || !S.status.comfyui.ok) {
@@ -1571,13 +1662,14 @@ async function startGenerate(retry = false) {
   S.gen.lastParams = p;
   S.gen.pack = null;
   if ($('#anim-pack')) $('#anim-pack').style.display = 'none';
-  if (p.backend !== 'code' && !/(single|one subject|one character|one object|one item|centered|居中|单个)/i.test(p.prompt)) {
+  if (!['code', 'stack'].includes(p.backend) && !/(single|one subject|one character|one object|one item|centered|居中|单个)/i.test(p.prompt)) {
     toast('提示：写明"单个主体、居中、纯白背景"能明显减少生成成贴图阵列');
   }
   saveGenPrefs();
   S.gen.busy = true;
   S.gen.pollErrors = 0;
-  S.gen.maxWait = (p.backend === 'pixelmon' && p.px_anim) ? 70 * 60 * 1000 : 20 * 60 * 1000;
+  S.gen.maxWait = p.backend === 'stack' ? 3 * 60 * 1000
+    : (p.backend === 'pixelmon' && p.px_anim) ? 70 * 60 * 1000 : 20 * 60 * 1000;
   $('#btn-generate').disabled = true;
   $('#btn-generate').innerHTML = p.px_anim ? '<span class="spin"></span> 四向动画生成中…' : '<span class="spin"></span> 生成中…';
   $('#gen-job-actions').style.display = 'flex';
@@ -1589,8 +1681,13 @@ async function startGenerate(retry = false) {
   $('#gen-status').innerHTML = '<span class="spin"></span><span>已提交任务…</span>';
 
   try {
-    const endpoint = (p.backend === 'pixelmon' && p.px_anim) ? '/api/sprite_anim' : '/api/generate';
-    const r = await api(endpoint, p);
+    const endpoint = p.backend === 'stack' ? '/api/stack/generate'
+      : (p.backend === 'pixelmon' && p.px_anim) ? '/api/sprite_anim' : '/api/generate';
+    const payload = p.backend === 'stack' ? {
+      kind: p.stack_kind, cell: p.stack_cell, palette: p.stack_palette,
+      count: p.stack_count, angles: p.stack_angles, squash: p.stack_squash, seed: p.seed
+    } : p;
+    const r = await api(endpoint, payload);
     S.gen.jobId = r.job_id;
     pollJob(r.job_id);
   } catch (e) {
@@ -1690,9 +1787,146 @@ function showAnimPack(pack) {
   atlasBtn.onclick = () => window.open(pack.atlas_url, '_blank');
 }
 
+/* ---------------------------- Stack Flow 预览 ---------------------------- */
+const STK_SPINS = { items: [], raf: 0 };
+function stopStackSpins() {
+  if (STK_SPINS.raf) cancelAnimationFrame(STK_SPINS.raf);
+  STK_SPINS.raf = 0;
+  STK_SPINS.items = [];
+}
+function mountStackSpin(canvas, meta) {
+  const img = new Image();
+  img.onload = () => {
+    const n = Math.max(1, meta.angles || 1);
+    STK_SPINS.items.push({
+      canvas, ctx: canvas.getContext('2d'), img,
+      fw: img.width / n, fh: img.height, n, idx: 0
+    });
+    startStackSpins();
+  };
+  img.src = meta.sheet;
+}
+function startStackSpins() {
+  if (STK_SPINS.raf) return;
+  let last = 0;
+  const tick = ts => {
+    if (!STK_SPINS.items.length) { STK_SPINS.raf = 0; return; }
+    if (ts - last > 110) {
+      last = ts;
+      STK_SPINS.items.forEach(it => {
+        const c = it.canvas, g = it.ctx;
+        g.clearRect(0, 0, c.width, c.height);
+        const s = Math.min(c.width / it.fw, c.height / it.fh) * 0.96;
+        const dw = it.fw * s, dh = it.fh * s;
+        g.imageSmoothingEnabled = false;
+        g.drawImage(it.img, it.idx * it.fw, 0, it.fw, it.fh,
+          (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
+        it.idx = (it.idx + 1) % it.n;
+      });
+    }
+    STK_SPINS.raf = requestAnimationFrame(tick);
+  };
+  STK_SPINS.raf = requestAnimationFrame(tick);
+}
+
+const STK_VIEW = { meta: null, img: null, timer: 0 };
+async function openStackViewer(it) {
+  const st = (it && it.stack) || {};
+  if (!st.sheet || !(st.angles > 0)) return toast('这件还没烘方向表：先点「烘焙」', true);
+  STK_VIEW.meta = st;
+  STK_VIEW.img = null;
+  $('#stk-title').textContent = 'Stack Flow · ' + (st.name || st.kind || '');
+  $('#stk-meta').textContent = [st.dir, st.layers ? st.layers + ' 层' : '', st.angles + ' 方向',
+    st.colors ? st.colors + ' 色' : '', st.palette, st.cell ? st.cell.join('×') : ''].filter(Boolean).join(' · ');
+  $('#stk-angle').value = 0;
+  $('#stk-angle').max = Math.max(1, (st.angles || 1) - 1);
+  $('#stk-zoom').value = 1.4;
+  $('#stk-zoom-v').textContent = '1.4×';
+  $('#mask-stack').classList.add('on');
+  drawStackView();
+  const img = new Image();
+  img.onload = () => { STK_VIEW.img = img; drawStackView(); };
+  img.src = st.sheet;
+}
+function stackFrameIndex() {
+  const st = STK_VIEW.meta;
+  const n = Math.max(1, (st && st.angles) || 1);
+  const idx = clamp(parseInt($('#stk-angle').value, 10) || 0, 0, n - 1);
+  return { n, idx };
+}
+function drawStackView() {
+  const c = $('#stk-canvas');
+  if (!c) return;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  const st = STK_VIEW.meta;
+  if (!st || !STK_VIEW.img) return;
+  const { n, idx } = stackFrameIndex();
+  const fw = STK_VIEW.img.width / n, fh = STK_VIEW.img.height;
+  const zoom = +$('#stk-zoom').value || 1;
+  const s = Math.min(c.width / fw, c.height / fh) * zoom;
+  const dw = fw * s, dh = fh * s;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(STK_VIEW.img, idx * fw, 0, fw, fh,
+    (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
+  $('#stk-deg-v').textContent = Math.round(idx * 360 / n) + '°';
+}
+function toggleStackPlay() {
+  const btn = $('#btn-stk-play');
+  if (STK_VIEW.timer) {
+    clearInterval(STK_VIEW.timer); STK_VIEW.timer = 0;
+    btn.textContent = '自动旋转';
+    return;
+  }
+  const { n } = stackFrameIndex();
+  btn.textContent = '暂停';
+  STK_VIEW.timer = setInterval(() => {
+    if (!$('#mask-stack').classList.contains('on') || !STK_VIEW.img) {
+      clearInterval(STK_VIEW.timer); STK_VIEW.timer = 0;
+      if (btn) btn.textContent = '自动旋转';
+      return;
+    }
+    const cur = +$('#stk-angle').value || 0;
+    $('#stk-angle').value = (cur + 1) % n;
+    drawStackView();
+  }, 90);
+}
+async function bakeStack(it) {
+  const st = it.stack || {};
+  if (!st.dir) return toast('缺少切片目录', true);
+  const angles = Math.max(2, +($('#in-stk-angles') ? $('#in-stk-angles').value : 16) || 16);
+  try {
+    const r = await api('/api/stack/bake', { dir: st.dir, angles });
+    st.angles = r.angles;
+    st.sheet = r.sheet + '?t=' + Date.now();
+    toast('已烘 ' + r.angles + ' 方向 · ' + r.ms + ' ms');
+    renderResults();
+  } catch (e) { toast('烘焙失败：' + e.message, true); }
+}
+function downloadStackFrame() {
+  const st = STK_VIEW.meta;
+  if (!st || !STK_VIEW.img) return;
+  const { n, idx } = stackFrameIndex();
+  const fw = Math.round(STK_VIEW.img.width / n), fh = STK_VIEW.img.height;
+  const cv = document.createElement('canvas');
+  cv.width = fw; cv.height = fh;
+  const g = cv.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.drawImage(STK_VIEW.img, idx * (STK_VIEW.img.width / n), 0, fw, fh, 0, 0, fw, fh);
+  cv.toBlob(b => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = (st.kind || 'stack') + '_dir' + idx + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+}
+
+
 function renderResults() {
   const grid = $('#res-grid');
   const imgs = S.gen.images;
+  stopStackSpins();
   $('#res-empty').style.display = imgs.length ? 'none' : 'block';
   $('#res-sub').textContent = imgs.length ? imgs.length + ' 张 · seed ' + imgs[0].seed + '~' + imgs[imgs.length - 1].seed : '尚无结果';
   grid.innerHTML = imgs.map((it, i) => {
@@ -1700,6 +1934,23 @@ function renderResults() {
     const show = proc ? proc.url : it.url;
     const w = proc ? proc.w : it.w;
     const h = proc ? proc.h : it.h;
+    const stk = it.kind === 'stack' ? (it.stack || {}) : null;
+    if (stk) {
+      const spin = stk.sheet && stk.angles > 1;
+      return '<div class="card" data-i="' + i + '">' +
+        '<div class="badge">STACK' + (stk.layers ? ' · ' + stk.layers + '层' : '') + '</div>' +
+        '<div class="thumb checker" data-act="view">' +
+          (spin ? '<canvas width="260" height="260"></canvas>'
+                : '<img class="pix" src="' + show + '" alt="">') +
+        '</div>' +
+        '<div class="meta"><span class="nm" title="' + esc(stk.dir || '') + '">' + esc(stk.name || '') + '</span>' +
+        '<span class="tag">s:' + it.seed + '</span></div>' +
+        '<div class="acts">' +
+        '<button class="btn" data-act="spin">旋转</button>' +
+        '<button class="btn" data-act="bake">烘焙</button>' +
+        '<button class="btn" data-act="dl">下载</button>' +
+        '</div></div>';
+    }
     return '<div class="card" data-i="' + i + '">' +
       (it.role ? '<div class="badge">' + esc(it.role) + '</div>' : (proc ? '<div class="badge">已处理</div>' : '')) +
       '<div class="thumb checker" data-act="view"><img class="pix" src="' + show + '" alt=""></div>' +
@@ -1716,13 +1967,18 @@ function renderResults() {
     c.querySelectorAll('[data-act]').forEach(b => {
       b.onclick = () => onCardAction(b.dataset.act, i);
     });
+    const it = imgs[i];
+    const cv = c.querySelector('canvas');
+    if (cv && it && it.kind === 'stack' && it.stack && it.stack.sheet) {
+      mountStackSpin(cv, it.stack);
+    }
   });
 }
 
 /* ---------------------------- API 用量台账 ---------------------------- */
 const USAGE_LABEL = {
   comfyui: 'ComfyUI', pixellab: 'PixelLab', pollinations: 'Pollinations',
-  pool: 'API 池', pixelmon: 'PixelMon', code: '程序化', rdflow: 'RD Flow 64'
+  pool: 'API 池', pixelmon: 'PixelMon', code: '程序化', rdflow: 'RD Flow 64', stack: 'Stack Flow'
 };
 
 async function loadUsage() {
@@ -1886,6 +2142,10 @@ function onCardAction(act, i) {
   const it = S.gen.images[i];
   if (!it) return;
   const target = it.processed || it;
+  if (act === 'spin' || (act === 'view' && it.kind === 'stack' && it.stack && it.stack.angles > 1)) {
+    return openStackViewer(it);
+  }
+  if (act === 'bake') return bakeStack(it);
   if (act === 'proc') {
     setProcSource(target.path, target.url, target.w, target.h);
     setView('proc');
@@ -2484,6 +2744,14 @@ function bindAll() {
   $('#btn-save-settings').onclick = saveSettings;
   $$('[data-close]').forEach(b => b.onclick = () => $('#' + b.dataset.close).classList.remove('on'));
   $$('.mask').forEach(m => m.onclick = (e) => { if (e.target === m) m.classList.remove('on'); });
+  if ($('#stk-angle')) $('#stk-angle').oninput = drawStackView;
+  if ($('#stk-zoom')) $('#stk-zoom').oninput = e => { $('#stk-zoom-v').textContent = (+e.target.value).toFixed(1) + '×'; drawStackView(); };
+  if ($('#btn-stk-play')) $('#btn-stk-play').onclick = toggleStackPlay;
+  if ($('#btn-stk-frame')) $('#btn-stk-frame').onclick = downloadStackFrame;
+  if ($('#btn-stk-sheet')) $('#btn-stk-sheet').onclick = () => {
+    const st = STK_VIEW.meta;
+    if (st && st.sheet) downloadUrl(st.sheet.split('?')[0], (st.kind || 'stack') + '_sheet.png');
+  };
 
   /* 生成 */
   $$('#seg-backend button').forEach(b => b.onclick = () => {
@@ -2501,11 +2769,19 @@ function bindAll() {
   });
   [['#in-w', '#w-v'], ['#in-h', '#h-v'], ['#in-count', '#cnt-v'], ['#in-steps', '#st-v'],
    ['#in-cfg', '#cfg-v'], ['#in-lora-w', '#lw-v'], ['#in-rdf-steps', '#rdf-steps-v'],
-   ['#in-rdf-guide', '#rdf-guide-v']].forEach(([a, b]) => {
-    $(a).oninput = e => { $(b).textContent = e.target.value; saveGenPrefs(); };
+   ['#in-rdf-guide', '#rdf-guide-v'], ['#in-stk-angles', '#stk-ang-v'],
+   ['#in-stk-squash', '#stk-sq-v']].forEach(([a, b]) => {
+    $(a).oninput = e => {
+      $(b).textContent = e.target.value;
+      if (a === '#in-stk-angles') $('#stk-hint').textContent = e.target.value === '0'
+        ? '方向表已关闭：只出切片条和 preview.png，之后可点结果卡上的「烘焙」再补。'
+        : '体素体积 → 水平切片 → 自动烘 ' + e.target.value + ' 方向表。零模型、零显存，单件约 0.5 秒。';
+      saveGenPrefs();
+    };
   });
-  ['#in-negative','#in-seed','#sel-target','#sel-palette-gen','#sel-ckpt','#sel-lora','#sel-rdf-pal','#sel-rdf-bg'].forEach(sel => {
-    $(sel).addEventListener('change', saveGenPrefs);
+  ['#in-negative','#in-seed','#sel-target','#sel-palette-gen','#sel-ckpt','#sel-lora','#sel-rdf-pal','#sel-rdf-bg',
+   '#sel-stk-kind','#sel-stk-size','#sel-stk-pal','#in-stk-count'].forEach(sel => {
+    if ($(sel)) $(sel).addEventListener('change', saveGenPrefs);
   });
   $('#sw-auto').onclick = () => {
     S.gen.auto = !S.gen.auto;
@@ -2643,7 +2919,7 @@ async function reconnectAll() {
       return ok;
     }
     await loadConfig();
-    const results = await Promise.allSettled([loadPalettes(), loadModels(), loadAssets()]);
+    const results = await Promise.allSettled([loadPalettes(), loadModels(), loadAssets(), loadStackKinds()]);
     const modelsOk = results[1].status === 'fulfilled' && results[1].value;
     toast(modelsOk ? '连接已恢复，模型与素材已刷新' : '本地服务已连接；ComfyUI 模型列表仍不可用', !modelsOk);
     return modelsOk;
@@ -2660,7 +2936,7 @@ async function init() {
   const serverOk = await refreshStatus();
   if (serverOk) {
     await loadConfig();
-    await Promise.allSettled([loadPalettes(), loadModels(), loadAssets(), loadPresets(), loadProviders(), loadCodeKinds(), loadPixelmonInfo()]);
+    await Promise.allSettled([loadPalettes(), loadModels(), loadAssets(), loadPresets(), loadProviders(), loadCodeKinds(), loadPixelmonInfo(), loadStackKinds()]);
     loadUsage();
     if (!S.status || !S.status.comfyui || !S.status.comfyui.ok) watchComfyReady();
   } else {

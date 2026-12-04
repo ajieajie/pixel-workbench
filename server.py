@@ -48,6 +48,7 @@ for sub in ("gen", "out", "sheet", "refs"):
 CONFIG_PATH = os.path.join(BASE, "config.json")
 HTML_NAME = "像素工作台.html"
 PORT = 8765
+STACK_LAST = {"ms": 0, "kind": ""}
 
 
 def read_version():
@@ -518,6 +519,120 @@ def rdflow_status():
             "comfy": comfy_ok, "weights": w, "size_gb": gb, "msg": msg}
 
 
+# ---------------------------------------------------------------- Stack Flow
+def stack_status():
+    """Stack Flow 自检：只查模块、调色板、输出目录，刻意不碰 ComfyUI。"""
+    try:
+        import stack_flow
+        n = len(stack_flow.KINDS)
+    except Exception as e:
+        return {"ok": False, "kinds": 0, "palettes": 0, "msg": "模块不可用：%s" % e}
+    out = os.path.join(ASSET_DIR, "out")
+    writable = False
+    try:
+        os.makedirs(out, exist_ok=True)
+        probe = os.path.join(out, ".stack_write_test")
+        with open(probe, "w", encoding="utf-8") as f:
+            f.write("ok")
+        os.remove(probe)
+        writable = True
+    except Exception:
+        pass
+    msg = "%d 种配方 · %d 套调色板 · 毫秒级" % (n, len(pipeline.PALETTES))
+    if not writable:
+        msg += " · 输出目录不可写"
+    return {"ok": writable, "kinds": n, "palettes": len(pipeline.PALETTES),
+            "writable": writable, "last_ms": STACK_LAST.get("ms", 0),
+            "last_kind": STACK_LAST.get("kind", ""), "msg": msg}
+
+
+def stack_kinds_public():
+    import stack_flow
+    return {"ok": True, "items": stack_flow.list_kinds()}
+
+
+def stack_dir_meta(rel):
+    """读 stack.json；rel 是相对 BASE 的目录。"""
+    d = safe_path(rel)
+    with open(os.path.join(d, "stack.json"), "r", encoding="utf-8") as f:
+        meta = json.load(f)
+    return d, meta
+
+
+def run_stack(jid, req):
+    """体素 → 切片 → 预览/方向表；零模型、零显存。"""
+    t0 = time.time()
+    results, failures = [], []
+    kind = str(req.get("kind") or "neon_tower")
+    cell = max(16, min(128, int(req.get("cell") or 64)))
+    palette = str(req.get("palette") or "fengshen")
+    angles = int(req.get("angles") if req.get("angles") is not None else 16)
+    angles = 0 if angles <= 0 else max(4, min(64, angles))
+    squash = float(req.get("squash") or 0.75)
+    count = max(1, min(8, int(req.get("count", 1))))
+    seed0 = int(req.get("seed", -1))
+    if seed0 < 0:
+        seed0 = int(np.random.randint(0, 2 ** 31 - 1))
+    job_update(jid, total=count)
+    try:
+        import stack_flow
+        for i in range(count):
+            if job_cancelled(jid):
+                raise InterruptedError("用户已取消生成")
+            seed = seed0 + i
+            job_update(jid, msg="构建体素 %d/%d · %s" % (i + 1, count, kind))
+            vol, ctx = stack_flow.build(kind, cell, palette, seed)
+            job_update(jid, msg="切片 %d 层 …" % vol.height)
+            name = "stack_%s_%d" % (ctx["kind"], seed)
+            outdir = os.path.join(ASSET_DIR, "out", name)
+            meta, layers = stack_flow.export(vol, ctx, outdir, angles=angles)
+            if angles:
+                job_update(jid, msg="烘焙 %d 方向 …" % angles)
+            q = quality.check_stack(outdir)
+            preview = os.path.join(outdir, "preview.png")
+            rel_dir = os.path.relpath(outdir, BASE).replace("\\", "/")
+            item = {
+                "path": os.path.relpath(preview, BASE).replace("\\", "/"),
+                "url": rel_url(preview),
+                "seed": seed, "w": cell, "h": cell, "kind": "stack",
+                "stack": {
+                    "dir": rel_dir, "layers": meta["layers"], "colors": meta["colors"],
+                    "palette": meta["palette"], "angles": angles,
+                    "squash": squash, "pivot": meta["pivot"],
+                    "sheet": rel_url(os.path.join(outdir, "sheet.png")) if angles else "",
+                    "atlas": "sheet.json" if angles else "",
+                    "cell": meta["cell"],
+                    "name": ctx["name"],
+                },
+                "quality": q,
+            }
+            results.append(item)
+            job_update(jid, done=i + 1, images=results, failures=failures)
+        if not results:
+            raise RuntimeError("全部生成失败：" + (failures[0]["error"] if failures else "未知错误"))
+        took = int((time.time() - t0) * 1000 / max(1, len(results)))
+        STACK_LAST.update({"ms": took, "kind": kind})
+        job_update(jid, state="done", msg="完成 %d 件 · 平均 %d ms/件" % (len(results), took),
+                   images=results, failures=failures)
+    except InterruptedError as e:
+        job_update(jid, state="cancelled", error=None, msg=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        job_update(jid, state="error", error=str(e), msg=str(e))
+    finally:
+        try:
+            usage_append({
+                "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "backend": "stack", "provider": "",
+                "prompt": "%s/%d" % (kind, cell), "size": "%dx%d" % (cell, cell),
+                "count": len(results) + len(failures),
+                "ok": len(results), "fail": len(failures),
+                "elapsed": round(time.time() - t0, 2),
+            })
+        except Exception:
+            traceback.print_exc()
+
+
 def run_warmup(jid):
     t0 = time.time()
     try:
@@ -856,7 +971,7 @@ def pixelmon_public():
 
 
 def run_sprite_anim(jid, req):
-    """pixelmon 原生四向 + 动作帧：一条长任务，完成后自动拼图集/打包。"""
+    """pixelmon 动画：兼容原四向 topdown，也支持侧视单方向逐动作精确帧数。"""
     proc = None
     try:
         prompt = (req.get("prompt") or "").strip()
@@ -869,11 +984,23 @@ def run_sprite_anim(jid, req):
             raise ValueError("提示词为空（或给一张参考精灵）")
         if not prompt:
             prompt = "pixel art character, game sprite"
-        moves = [m.strip() for m in (req.get("px_moves") or "walk,attack").split(",") if m.strip()]
-        bad = [m for m in moves if m not in ("walk", "run", "idle", "attack", "hurt", "death", "jump")]
+
+        raw_moves = req.get("px_moves") or "walk,attack"
+        moves = [m.strip() for m in raw_moves.split(",") if m.strip()]
+        bad = [m for m in moves if m not in ("walk", "run", "idle", "attack", "hurt", "death", "jump", "stand")]
         if bad:
             raise ValueError("不支持的动作：" + ", ".join(bad))
-        moves = moves[:2] or ["walk", "attack"]
+        if not moves:
+            moves = ["walk", "attack"]
+
+        px_view = str(req.get("px_view") or "").lower()
+        if not px_view:
+            px_view = "side" if (req.get("px_frames") or req.get("px_steer") or req.get("px_sprite_ref")) else "topdown"
+        px_directions = int(req.get("px_directions") or (4 if px_view == "topdown" else 1))
+        px_facing = str(req.get("px_facing") or "right").lower()
+        if px_facing not in ("right", "left", "front", "back"):
+            px_facing = "right"
+
         size = max(32, min(256, int(req.get("px_size") or 128)))
         seed = int(req.get("seed", -1))
         if seed < 0:
@@ -884,21 +1011,139 @@ def run_sprite_anim(jid, req):
             if cand and _norm(cand) in pal:
                 cli_palette = pal[_norm(cand)]
                 break
+
         name = "anim_" + time.strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:4]
         workdir = os.path.join(ASSET_DIR, "sheet", name)
         os.makedirs(workdir, exist_ok=True)
         cfgroot = load_config()
+        ckpt = req.get("ckpt") or "SSD-1B.safetensors"
+        lora = req.get("lora") or "pixel_art_xl.safetensors"
+        steps = str(max(8, min(30, int(req.get("steps") or 18))))
+        anim_res = str(max(256, min(1024, int(req.get("px_anim_res") or 768))))
+        server = str(cfgroot.get("comfyui_url", "127.0.0.1:8188")).replace("http://", "").replace("https://", "")
+        cell_strength = str(float(req.get("px_cell_strength") or 0.35))
+        fill = str(float(req.get("px_fill") or 0.8))
+        pose_strength = str(float(req.get("px_pose_strength") or 0.9))
+        steer = (req.get("px_steer") or "").strip()
+        if steer and not os.path.isabs(steer):
+            steer = os.path.join(BASE, steer)
+        if steer and not os.path.isfile(steer):
+            raise ValueError("风格参考图不存在：" + steer)
+        steer_strength = str(float(req.get("px_steer_strength") or 0.65))
+        sprite_ref = (req.get("px_sprite_ref") or "").strip()
+        if sprite_ref and not os.path.isabs(sprite_ref):
+            sprite_ref = os.path.join(BASE, sprite_ref)
+        if sprite_ref and not os.path.isfile(sprite_ref):
+            raise ValueError("角色参考不存在：" + sprite_ref)
+
+        # 侧视单方向：每个动作单独跑一次，才能拿到 4/8/6/2/10 这种逐动作帧数
+        if px_view == "side" and px_directions == 1:
+            moves = moves[:6]
+            defaults = {"walk": 6, "run": 8, "idle": 4, "attack": 6, "hurt": 2,
+                        "death": 10, "jump": 6, "stand": 1}
+            frames = {}
+            for part in str(req.get("px_frames") or "").split(","):
+                if ":" in part:
+                    k, v = part.split(":", 1)
+                    k = k.strip().lower()
+                    if k in defaults:
+                        try:
+                            frames[k] = max(1, min(16, int(v.strip())))
+                        except ValueError:
+                            pass
+            for mv in moves:
+                frames.setdefault(mv, defaults[mv])
+            group = bool(req.get("px_group"))
+            group_n = max(1, min(16, int(req.get("px_group_frames") or 10)))
+            if group:
+                frames = {m: group_n for m in moves}
+                runs = [(",".join(moves), group_n)]
+            else:
+                runs = [(m, frames[m]) for m in moves]
+            total = (len(moves) * group_n) if group else sum(n for _, n in runs)
+            job_update(jid, total=total, msg="侧视动画排队中：%d 个动作 / %d 帧…" % (len(moves), total))
+            done = 0
+            for mi, (mv, n) in enumerate(runs):
+                if job_cancelled(jid):
+                    raise InterruptedError("用户已取消侧视动画")
+                log_path = os.path.join(workdir, "_pixelmon_%s.log" % str(mv).replace(",", "_"))
+                cmd = [sys.executable, PX_SCRIPT, prompt,
+                       "--name", name,
+                       "--moves", mv, "--anim-frames", str(n),
+                       "--directions", "1", "--view", "side", "--facing", px_facing,
+                       "--size", str(size), "--seed", str(seed + mi),
+                       "--server", server, "--base", ckpt, "--lora", lora,
+                       "--palette", cli_palette,
+                       "--control-model", "controlnet-openpose-sdxl.safetensors",
+                       "--steps", steps, "--anim-res", anim_res,
+                       "--cell-strength", cell_strength,
+                       "--fill", fill,
+                       "--pose-strength", pose_strength,
+                       "--no-open", "--create-dirs", "--output-to", workdir, "--no-subdirs"]
+                if sprite_ref:
+                    cmd += ["--sprite-ref", sprite_ref]
+                if steer:
+                    cmd += ["--steer", steer, "--steer-strength", steer_strength]
+                with open(log_path, "w", encoding="utf-8") as logf:
+                    logf.write(" ".join(cmd) + "\n\n")
+                    logf.flush()
+                    proc = subprocess.Popen(cmd, cwd=PX_DIR, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                            text=True, encoding="utf-8", errors="replace", bufsize=1, env=_px_env())
+                    last = time.time()
+                    for line in proc.stdout:
+                        logf.write(line)
+                        logf.flush()
+                        s = line.strip()
+                        if s:
+                            if "· frame " in s:
+                                done += 1
+                            job_update(jid, done=min(done, total), msg=s[:120])
+                        if job_cancelled(jid):
+                            proc.terminate()
+                            raise InterruptedError("用户已取消侧视动画")
+                        if time.time() - last > 1800:
+                            proc.terminate()
+                            raise RuntimeError("%s 动画超时（>30 分钟）" % mv)
+                rc = proc.wait(timeout=60)
+                if rc != 0:
+                    tail = ""
+                    try:
+                        with open(log_path, encoding="utf-8", errors="replace") as fh:
+                            tail = fh.read()[-700:]
+                    except Exception:
+                        pass
+                    raise RuntimeError("pixelmon %s 退出码 %s：%s" % (mv, rc, tail.strip().replace("\n", " ")[:500]))
+            if job_cancelled(jid):
+                raise InterruptedError("用户已取消侧视动画")
+            job_update(jid, msg="侧视图集拼接 / atlas / 打包…")
+            pack = sprite_anim.assemble_side(workdir, size, moves, name=name)
+            images = []
+            for p, role in [(pack["board"], "总览")] + [(v, k) for k, v in pack["sheets"].items()]:
+                im = pipeline.open_image(p)
+                images.append({"path": os.path.relpath(p, BASE).replace("\\", "/"), "url": rel_url(p),
+                               "w": im.width, "h": im.height, "seed": seed, "role": role})
+            job_update(jid, state="done", done=total, images=images,
+                       pack={"zip": os.path.relpath(pack["pack"], BASE).replace("\\", "/"),
+                             "zip_url": rel_url(pack["pack"]),
+                             "atlas": os.path.relpath(pack["atlas"], BASE).replace("\\", "/"),
+                             "atlas_url": rel_url(pack["atlas"]),
+                             "dir": os.path.relpath(workdir, BASE).replace("\\", "/")},
+                       msg="侧视动画完成：%d 个动作 / %d 帧" % (len(moves), total))
+            return
+
+        # 原四向 topdown 路径
+        moves = moves[:2] or ["walk", "attack"]
         cmd = [sys.executable, PX_SCRIPT, prompt,
                "--moves", ",".join(moves), "--directions", "4", "--view", "topdown",
                "--size", str(size), "--seed", str(seed),
-               "--server", str(cfgroot.get("comfyui_url", "127.0.0.1:8188")).replace("http://", "").replace("https://", ""),
-               "--base", req.get("ckpt") or "SSD-1B.safetensors",
-               "--lora", req.get("lora") or "pixel_art_xl.safetensors",
+               "--server", server,
+               "--base", ckpt,
+               "--lora", lora,
                "--palette", cli_palette,
                "--control-model", "controlnet-openpose-sdxl.safetensors",
-               "--steps", str(max(8, min(30, int(req.get("steps") or 18)))),
-               "--cell-strength", str(float(req.get("px_cell_strength") or 0.35)),
-               "--fill", str(float(req.get("px_fill") or 0.8)),
+               "--steps", steps,
+               "--cell-strength", cell_strength,
+               "--fill", fill,
                "--no-open", "--create-dirs", "--output-to", workdir]
         if ref:
             cmd += ["--sprite-ref", ref]
@@ -1261,7 +1506,16 @@ class Handler(BaseHTTPRequestHandler):
                             "pixellab": {"ok": bool(cfg.get("pixellab_token")),
                                          "msg": pl_msg, "quota": pl_quota},
                             "rdflow": rdflow_status(),
+                            "stack": stack_status(),
                             "pollinations": {"ok": True, "msg": "免 key（有限流）"}})
+            return
+
+        if path == "/api/stack/kinds":
+            self.send_json(stack_kinds_public())
+            return
+
+        if path == "/api/stack/status":
+            self.send_json({"ok": True, "stack": stack_status()})
             return
 
         if path == "/api/config":
@@ -1405,6 +1659,30 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/cancel":
                 j = cancel_job(body.get("job_id", ""))
                 self.send_json({"ok": True, "job": j})
+                return
+
+            if path == "/api/stack/generate":
+                jid = new_job("stack", int(body.get("count", 1) or 1))
+                threading.Thread(target=run_stack, args=(jid, body), daemon=True).start()
+                self.send_json({"ok": True, "job_id": jid})
+                return
+
+            if path == "/api/stack/bake":
+                rel = body.get("dir") or ""
+                d, meta = stack_dir_meta(rel)
+                import stack_flow
+                angles = int(body.get("angles") or 16)
+                t0 = time.time()
+                info = stack_flow.bake(d, angles=angles)
+                self.send_json({"ok": True, "angles": info["angles"],
+                                "sheet": rel_url(os.path.join(d, "sheet.png")),
+                                "atlas": info["atlas"],
+                                "ms": int((time.time() - t0) * 1000)})
+                return
+
+            if path == "/api/stack/quality":
+                d, meta = stack_dir_meta(body.get("dir") or "")
+                self.send_json({"ok": True, "quality": quality.check_stack(d), "stack": meta})
                 return
 
             if path == "/api/process":

@@ -60,6 +60,13 @@ copy config.example.json config.json   # 按自己的 ComfyUI / 模型 / Token �
 
 > 打开方式：双击 `像素工作台.html` 就行。服务没起时页面会自己调 `pwbench://` 把工作台和 ComfyUI 一起拉起来；ComfyUI 冷启动的 60–120 秒里页面每 5 秒探一次，连上后自动灌入底模 / LoRA / pixelmon 信息并点亮状态灯，不用手动点「重新连接」。
 
+### v1.5 新增
+
+- **Stack Flow 通道（第 8 条）**：`stack_flow.py` 走「体素体积 → 水平切片 → 方向表」，零模型、零显存、纯本地；12 种配方 / 4 档切片尺寸 / 2·8·16·32 方向烘焙，单件 0.15–0.6 秒
+- 新增接口 `GET /api/stack/kinds`、`GET /api/stack/status`、`POST /api/stack/generate`、`POST /api/stack/bake`、`POST /api/stack/quality`
+- `quality.check_stack()`：切片专用质量门（层数 / 等尺寸 / 越界色 / 半透明 / 悬空 / 重心漂移 / 边缘裁切），不与单图口径混用
+- 结果卡内置逐帧旋转预览、`烘焙` 重烘与方向表下载；产出 `stack.json` + `sheet.json`（Godot）+ `sheet.aseprite.json`（Aseprite）
+
 ### v1.4 新增
 
 - **RD Flow 64 原生像素通道**：读 `workflows/18-pixel-rdflow64.json` 的真实节点（`RDFlow64Loader` / `RDFlow64Generate` / `SaveImage` ×2 / `ImageScale`），自动补长描述尾巴、`seed >>> 0`、锁封神 24 色、透明底；短句不再糊成一团。新增「预热权重」与状态探针（权重文件 + 节点注册），不可用时提示降级到本地通用通道
@@ -115,10 +122,11 @@ D:\AI\venvs\pixel-workbench\Scripts\python.exe -m pip install pillow numpy
 
 ## 二、四条功能模块
 
-### 1. AI 生成（七条通道，界面可切换）
+### 1. AI 生成（八条通道，界面可切换）
 
 | 通道 | 成本 | 速度 | 适合 |
 |---|---|---|---|
+| **Stack Flow** | 零成本、零模型 | 0.15–0.6 秒/件 | 建筑、街具、载具、道具的体素切片与 16 方向表，可复现 |
 | **RD Flow 64** | 免费（吃本机显存） | 约 25–40 秒/张；预热后更快 | 真 64×64 原生像素、游戏小怪/角色/道具，默认锁封神 24 色 |
 | **本地 ComfyUI** | 免费无限量 | 768px 约 20–45 秒/张 | 正式素材，可批量刷 |
 | **PixelLab** | 免费额度 | 快（约 10 秒/张） | 角色 8 方向 / 透明底，Token 已配置，64–128px 出图最稳 |
@@ -183,6 +191,21 @@ D:\AI\venvs\pixel-workbench\Scripts\python.exe -m pip install pillow numpy
 - 「预热权重」提交一张 4 步小图并丢弃，把 0.5GB 权重常驻显存；状态探针同时检查权重文件与 `RDFlow64Generate` 节点
 - 本机实测：16 步单张约 40 秒（含首次加载），质量门 21–22 色、越界 0、描边覆盖 88%、无半透明
 
+### 1.5 Stack Flow 体素切片（零模型）
+
+和第 1.4 节的 RD Flow 平级，是第 8 条独立通道。思路来自 Sprite Stacking：把物件堆成体素体积，沿 Z 轴切成一层层透明 PNG，运行时按层错位叠回去，就有伪 3D 的立体感。
+
+- `stack_flow.py` 里 12 个配方函数（建筑：霓虹小楼 / 街边摊 / 电玩城 / 牌楼；街具：路灯 / 灯箱 / 空调外机 / 售货机；载具：悬浮车 / 货箱堆；自然：像素树 / 石堆）
+- 体积按「24 格基准高 → 目标切片尺寸」等比放大层数：64px 的霓虹小楼是 43 层，16px 只有 11 层，避免出成一张扁平板
+- 颜色在体素阶段就锁定：`role_map()` 按色相把调色板分成墙/墙2/顶/强调/发光/金属/石/木/叶，暗面用 `tone_tables()` 在同色相 ±30° 内取暗档（不是 RGB 直接乘系数，深青会被拉成墨绿）
+- 切片规则：每层外圈 1px 按朝向分暗部（back 1.08 / side 0.94 / front 0.74），**y 最大侧是正面**——招牌、窗、灯箱这些必须外凸 1–2 格，缩在里面会被上层盖住
+- 导出 `layer_00.png … layer_NN.png` + `stack.json`（cell / layers / pivot / squash / palette / files）+ `preview.png` 4× 预览；开方向表则再烘 `sheet.png` / `sheet.json` / `sheet.aseprite.json`
+- 服务端默认 `angles=16`，一次生成就带方向表（+0.26 秒）；前端结果卡用 sheet 逐帧播放，`旋转` 打开 320px 预览台，`烘焙` 可按面板角度重烘
+- 质量门走 `quality.check_stack()`：层数区间、切片等尺寸、越界色、半透明、悬空（上层宽度 > 下层 1.5 倍，顶部 1/4 的屋檐不判）、重心漂移（> 画布 35% 才报）、边缘裁切
+- 本机实测：build 80 ms、导出 43 层 + 4× 预览 270–420 ms、16 方向烘焙 79–120 ms；单件端到端 0.15–0.59 秒，常驻服务后无 import 开销
+
+> 边界：v1 只做程序化体素，不接 AI 四视图（AI 画的多视图比例对不齐，切出来会歪）；不做 3D 编辑器和运行时，`.stack.json` 交给引擎自己叠。方向表里 0°/90°/180°/270° 是正面立面（billboard 堆叠的固有特性），45° 斜向帧才是立体感最强的那几张。目前只有霓虹小楼把窗铺到了四个面，其它配方的细节集中在正面，转背面会偏素。样例见 `assets/out/_stack_samples/seed_matrix.png`。
+
 ### 2. 后处理流水线
 
 步骤可单独开关，参数实时预览（拖动滑块自动重算）：
@@ -226,11 +249,12 @@ pixel-workbench\
 ├─ 使用手册.html        使用手册（单文件，8 章 + 粘性目录）
 ├─ server.py           本地服务（127.0.0.1:8765）
 ├─ pipeline.py         图像处理核心 + atlas / Aseprite 导出
-├─ quality.py          像素质量门（10 项指标）
+├─ quality.py          像素质量门（10 项指标 + 切片专用 check_stack）
 ├─ sprite_anim.py      四向 + 动作帧装配（turnaround / 6×4 动作表 / atlas / ZIP）
+├─ stack_flow.py       Stack Flow 体素切片（12 配方 / 切片 / 方向表烘焙）
 ├─ gen_code.py         纯代码生成器（零模型：13 类单体 + 5 类地形）
 ├─ launcher.ps1        统一启动器（起 ComfyUI / 服务 / 注册协议）
-├─ VERSION             版本号（1.4.0）
+├─ VERSION             版本号（1.5.0）
 ├─ requirements.txt    pillow / numpy 版本约束
 ├─ 一键启动.vbs        协议与自启调用的静默入口
 ├─ 注册一键启动.bat    注册协议 + 登录自启（只需一次）
@@ -251,7 +275,7 @@ pixel-workbench\
 ├─ logs\               启动器 / ComfyUI / 服务日志
 ├─ assets\
 │  ├─ gen\             原始生成图（含 API 池的 pool_*、pixelmon 的 px_*、纯代码的 code_*）
-│  ├─ out\             后处理成品
+│  ├─ out\             后处理成品 + Stack Flow 的 stack_<kind>_<seed>\（切片目录）
 │  ├─ sheet\           精灵表 + atlas
 │  └─ refs\            上传的参考图
 ```
@@ -328,6 +352,9 @@ pixel-workbench\
 | 状态接口 | 292ms（PixelLab 额度改后台线程后不再阻塞） |
 | 纯代码 18 类样张（118px 单元格） | 全部可辨认；heart 首版因 HSV 抖动把 value 压到 0.15 变黑，已修；gem 因多边形射线法把负斜率截断成 1e-9 变成方块，已修 |
 | 纯代码 64px 哥布林 ×3（同 seed 组） | 3 张 < 0.1 秒，输出严格 64×64 透明底 |
+| Stack Flow 单件（64px，43 层，含 16 方向表） | 端到端 0.48–0.59 秒；拆分：build 80ms / 导出 270–420ms / 烘焙 79–120ms |
+| Stack Flow 三配方 × 两 seed（6 件） | 合计 1.29–1.66 秒；其中售货机 27 层 0.15 秒、悬浮车 24 层 0.15 秒 |
+| Stack Flow 切片质量门 | 43 层 / 9 色 / 越界 0 / 半透明 0 / 悬空 0 / 等尺寸 true，一次通过 |
 | 纯代码 32px 砖墙（PICO-8，关闭描边） | 通过，四边无缝 |
 | pixelmon CLI（SSD-1B + pixel_art_xl，20 步，64px） | 47.8 秒/张，调色板 ENDESGA-32 生效 |
 | pixelmon 通道（页面点击） | 通过：约 50 秒出图，自动抠底，结果 64×64 透明底 |

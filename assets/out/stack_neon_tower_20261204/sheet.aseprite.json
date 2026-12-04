@@ -1,0 +1,352 @@
+{
+  "frames": {
+    "sheet_0.aseprite": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    },
+    "sheet_1.aseprite": {
+      "frame": {
+        "x": 99,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    },
+    "sheet_2.aseprite": {
+      "frame": {
+        "x": 198,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    },
+    "sheet_3.aseprite": {
+      "frame": {
+        "x": 297,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    },
+    "sheet_4.aseprite": {
+      "frame": {
+        "x": 396,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    },
+    "sheet_5.aseprite": {
+      "frame": {
+        "x": 495,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    },
+    "sheet_6.aseprite": {
+      "frame": {
+        "x": 594,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    },
+    "sheet_7.aseprite": {
+      "frame": {
+        "x": 693,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    },
+    "sheet_8.aseprite": {
+      "frame": {
+        "x": 792,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    },
+    "sheet_9.aseprite": {
+      "frame": {
+        "x": 891,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    },
+    "sheet_10.aseprite": {
+      "frame": {
+        "x": 990,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    },
+    "sheet_11.aseprite": {
+      "frame": {
+        "x": 1089,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    },
+    "sheet_12.aseprite": {
+      "frame": {
+        "x": 1188,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    },
+    "sheet_13.aseprite": {
+      "frame": {
+        "x": 1287,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    },
+    "sheet_14.aseprite": {
+      "frame": {
+        "x": 1386,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    },
+    "sheet_15.aseprite": {
+      "frame": {
+        "x": 1485,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 94
+      },
+      "sourceSize": {
+        "w": 99,
+        "h": 94
+      },
+      "duration": 83
+    }
+  },
+  "meta": {
+    "app": "pixel-workbench",
+    "version": "1.4.0",
+    "image": "sheet.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1584,
+      "h": 94
+    },
+    "scale": "1",
+    "frameTags": []
+  }
+}

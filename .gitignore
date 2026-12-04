@@ -22,5 +22,8 @@ Thumbs.db
 .DS_Store
 desktop.ini
 
+# 本地备份（server.py.bak-* / *.bak-* 这类手工快照不进库）
+*.bak-*
+
 # 本地 Python 环境（各自用 py -3 -m venv .venv 生成）
 .venv/

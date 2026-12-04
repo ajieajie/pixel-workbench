@@ -141,3 +141,73 @@ def assemble(workdir, size, moves, name="sprite_anim"):
             "board": os.path.join(workdir, "sheet_board.png"),
             "sheets": {k: os.path.join(workdir, v["file"]) for k, v in sheets.items()},
             "atlas": atlas_path, "pack": pack, "meta": sheets}
+
+
+def assemble_side(workdir, size, moves, name="sprite_anim"):
+    """侧视单方向图集：每个动作 1 行，atlas 只有 right。左向由游戏水平翻转。"""
+    size = int(size)
+    files = {}
+    for fn in os.listdir(workdir):
+        if fn.lower().endswith(".png"):
+            files[fn] = os.path.join(workdir, fn)
+
+    sheets = {}
+    for mv in moves:
+        p = next((v for fn, v in files.items()
+                  if fn.endswith(f"_{mv}.png") and not fn.endswith("_ref.png")), None)
+        if not p:
+            p = next((v for fn, v in files.items()
+                      if fn.endswith(f"_{mv}_e.png") and not fn.endswith("_ref.png")), None)
+        if not p:
+            raise RuntimeError("缺少 %s 的动作条：%s" % (mv, workdir))
+        fr = _strip(p, size)
+        if not fr:
+            raise RuntimeError("%s 动作条为空" % mv)
+        row = _row(fr)
+        fn = f"{mv}_{len(fr)}x1.png"
+        row.save(os.path.join(workdir, fn))
+        sheets[mv] = {"file": fn, "cols": len(fr), "rows": 1, "frames": len(fr),
+                      "fps": FPS.get(mv, 10), "loop": mv not in ("attack", "hurt", "death", "revive")}
+
+    board_w = max(900, 120 + max([v["cols"] for v in sheets.values()] or [4]) * size)
+    board_h = 54 + len(sheets) * (size + 42)
+    board = Image.new("RGBA", (board_w, board_h), (24, 24, 28, 255))
+    draw = ImageDraw.Draw(board)
+    try:
+        font = ImageFont.truetype(r"C:\Windows\Fonts\msyh.ttc", 15)
+    except Exception:
+        font = ImageFont.load_default()
+    draw.text((16, 12), "小卡 v4 · 侧视单方向（朝右）", font=font, fill=(235, 220, 190, 255))
+    y = 46
+    for mv, meta in sheets.items():
+        draw.text((16, y), f"{mv} · {meta['frames']} 帧 · 右向", font=font, fill=(235, 220, 190, 255))
+        row = Image.open(os.path.join(workdir, meta["file"])).convert("RGBA")
+        board.paste(row, (120, y + 20), row)
+        y += size + 42
+    board.save(os.path.join(workdir, "sheet_board.png"))
+
+    atlas = {
+        "name": name,
+        "cell": [size, size],
+        "directions": {"right": 0},
+        "sheets": {},
+        "animations": {},
+        "notes": "side view, one direction (right). left run is mirrored at runtime; no turnaround sheet.",
+    }
+    for mv, meta in sheets.items():
+        atlas["sheets"][mv] = {"file": meta["file"], "cols": meta["cols"], "rows": 1}
+        atlas["animations"][mv] = {"sheet": mv, "frames": meta["frames"], "fps": meta["fps"],
+                                   "loop": meta["loop"], "row_directions": ["right"]}
+    atlas_path = os.path.join(workdir, "atlas.json")
+    with open(atlas_path, "w", encoding="utf-8") as fh:
+        json.dump(atlas, fh, ensure_ascii=False, indent=2)
+
+    pack = os.path.join(workdir, f"{name}_sheets.zip")
+    with zipfile.ZipFile(pack, "w", zipfile.ZIP_DEFLATED) as z:
+        for fn in sorted(os.listdir(workdir)):
+            if fn.lower().endswith((".png", ".json")) and not fn.startswith("_"):
+                z.write(os.path.join(workdir, fn), fn)
+
+    return {"dir": workdir, "board": os.path.join(workdir, "sheet_board.png"),
+            "sheets": {k: os.path.join(workdir, v["file"]) for k, v in sheets.items()},
+            "atlas": atlas_path, "pack": pack, "meta": sheets}
