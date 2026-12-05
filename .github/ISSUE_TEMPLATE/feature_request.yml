@@ -1,0 +1,44 @@
+name: 功能建议
+description: 新通道、新配方、流程改进
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: scene
+    attributes:
+      label: 使用场景
+      description: 你在做什么素材、卡在哪一步、现在怎么绕过去的
+      placeholder: "需要一批 64px 的摊位招牌，现在只能先用 AI 出图再手工修……"
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的做法
+      description: 界面怎么进、参数有哪些、产出什么文件；能贴草图或参考图更好
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块
+      options:
+        - 新生成通道
+        - 现有通道（参数 / 质量）
+        - 后处理
+        - 精灵表 / 导出
+        - 素材库
+        - 启动器 / 部署
+        - 文档
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: 参与意愿
+      options:
+        - label: 我愿意自己提 PR 实现
+          required: false

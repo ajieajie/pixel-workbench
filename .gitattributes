@@ -1,0 +1,30 @@
+# 统一换行与二进制判定：避免 Windows 下整库 CRLF 噪音
+* text=auto
+*.py text
+*.md text
+*.html text
+*.json text
+*.txt text
+*.yml text
+*.yaml text
+*.gitignore text
+*.gitattributes text
+
+# Windows 脚本保持 CRLF，否则 cmd.exe / PowerShell 解析会出问题
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.vbs text eol=crlf
+
+# 素材与打包产物按二进制处理，别让 git 试图 diff
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.aseprite binary
+*.zip binary
+*.woff binary
+*.woff2 binary
+*.ttf binary

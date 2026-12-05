@@ -12,6 +12,7 @@
   "comfyui_dir": "",
   "comfy_output_dir": "",
   "comfy_temp_dir": "",
+  "rdflow_weights": "",
   "api_pool_path": "",
   "pixel_api_script": "",
   "python_exe": ""

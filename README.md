@@ -1,5 +1,10 @@
 # 像素素材工作台 · Pixel Workbench
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-3DA639.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-1.5.0-7C4DFF.svg)](CHANGELOG.md)
+[![Python](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](https://www.python.org/)
+[![CI](https://github.com/ajieajie/pixel-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/ajieajie/pixel-workbench/actions/workflows/ci.yml)
+
 > 作者：锦鲤阿杰（[@ajieajie](https://github.com/ajieajie)）｜一个爱用国产 AI 做游戏的博主
 > 仓库：https://github.com/ajieajie/pixel-workbench
 
@@ -10,6 +15,20 @@
 - 后端：`server.py`（Python 标准库 + Pillow + numpy）
 - 所有图片处理在本机完成，除了云端生成通道外不上传任何东西
 
+**目录**：[效果预览](#效果预览) · [从仓库拉起](#〇从仓库拉起新机器) · [启动](#一启动) · [功能模块](#二四条功能模块) · [目录结构](#三目录结构) · [pixelmon 与 API 池](#四pixelmon-与-api-池怎么接的) · [常见问题](#五常见问题) · [实测记录](#六实测记录本机-rtx-3060-laptop-6gb) · [参与贡献](#八参与贡献)
+
+---
+
+## 效果预览
+
+Stack Flow 的体素切片：3 种配方 × 2 个 seed（64px，封神 24 色，16 方向），同一参数可复现。
+
+<img src="assets/out/_stack_samples/seed_matrix.png" width="520" alt="Stack Flow 三配方两 seed 对照">
+
+单件展开：43 层切片叠出的霓虹小楼（4× 预览）；切片、`stack.json` 与方向表在 `assets/out/stack_neon_tower_20261204/`。
+
+<img src="assets/out/stack_neon_tower_20261204/preview.png" width="240" alt="霓虹小楼 4× 预览">
+
 ---
 
 ## 〇、从仓库拉起（新机器）
@@ -17,7 +36,8 @@
 ```bash
 git clone https://github.com/ajieajie/pixel-workbench.git
 cd pixel-workbench
-pip install pillow numpy requests
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 copy config.example.json config.json   # 按自己的 ComfyUI / 模型 / Token 改一遍
 ```
 
@@ -82,7 +102,7 @@ copy config.example.json config.json   # 按自己的 ComfyUI / 模型 / Token �
 - 新增 `quality.py` 质量门：把像素教材里的硬规则变成 10 项可判定指标（整数倍网格、用色预算、调色板越界、半透明、孤立像素、描边覆盖、剪影空洞、边缘裁切、alpha 覆盖、尺寸），自动识别 2/3/4/6/8/16× 放大图并降回 1× 再算
 - 新接口 `POST /api/quality`（只算不写盘）；`/api/process` 的响应多一个 `quality` 字段
 - 「导出」栏新增「质量门」一行：通过显示色数/描边/孤立摘要，不通过直接列待修项
-- 规则来源：`Pixel Logic`、`So you want to learn pixel art?` 与像素教材通用检查项，详见 `资源接入评估.md`
+- 规则来源：`Pixel Logic`、`So you want to learn pixel art?` 与像素教材通用检查项，详见 `docs/资源接入评估.md`
 
 ### v1.2 新增
 
@@ -107,15 +127,15 @@ copy config.example.json config.json   # 按自己的 ComfyUI / 模型 / Token �
 - 素材库文件名搜索，以及处理、拼表、下载、删除操作
 - 后处理预览增加请求序号，避免快速拖动参数时旧结果覆盖新结果
 
-依赖：Python 3.10+ 以及 `pillow`、`numpy`。本机把环境单独放在 **`D:\AI\venvs\pixel-workbench`**，不占项目盘，也避免和 ComfyUI 的 venv 互相牵连。
+依赖：Python 3.10+ 以及 `pillow`、`numpy`。建议把环境放在项目内的 `.venv`，不和 ComfyUI 的 venv 混用；也可以放到任意路径，用环境变量 `PB_PYTHON` 或 `config.json` 的 `python_exe` 指过去。
 
-启动器按 `PB_PYTHON` → `config.json` 的 `python_exe` → `D:\AI\venvs\pixel-workbench` → 项目 `.venv` → ComfyUI 的 venv → `py -3` → PATH 的顺序逐个探测，并且必须真的 `import PIL, numpy` 通过才采用，所以不再依赖系统 PATH。
+启动器按 `PB_PYTHON` → `config.json` 的 `python_exe` → 项目 `.venv` → ComfyUI 的 venv → `py -3` → PATH 的顺序逐个探测，并且必须真的 `import PIL, numpy` 通过才采用，所以不依赖系统 PATH。
 
 重建环境（换机器或误删时）：
 
 ```
-py -3 -m venv D:\AI\venvs\pixel-workbench
-D:\AI\venvs\pixel-workbench\Scripts\python.exe -m pip install pillow numpy
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 ---
@@ -376,3 +396,15 @@ pixel-workbench\
 - 加 Critter / 动画帧插值节点，从单帧生成走路循环
 - 从 Lospec 拉全量调色板（现在是 pixelmon 的 57 套，可继续扩）
 - 用 `pipeline.py` 的 `process()` 编写自定义批处理脚本（工作台已内置多选批处理）
+
+---
+
+## 八、参与贡献
+
+- 提交前跑 `python tools/verify_repo.py`（密钥 / JSON / README 链接）与 `python tools/selftest.py`（环境与端口）
+- 代码约定、Issue 要求见 [CONTRIBUTING.md](CONTRIBUTING.md)；安全问题走 [SECURITY.md](SECURITY.md) 的私密通道，不要在 Issue 里贴 Token
+- 每个版本改了什么见 [CHANGELOG.md](CHANGELOG.md)；使用说明见 `使用手册.html`，内部资源评估记录在 `docs/资源接入评估.md`
+- 代码以 [MIT](LICENSE) 发布；素材与第三方项目的许可见上文「许可」一节
+
+如果这个工作台帮你省了时间，点个 Star 就够了。
+

@@ -1,29 +1,49 @@
-# 本地配置（含 Token / 本机路径），请复制 config.example.json 后自行填写
+# ===== 密钥与凭据（绝对不进库）=====
+# 本机配置：含 PixelLab Token、本机绝对路径。复制 config.example.json 后自行填写
 config.json
+# API 池台账（各家 key 的明文清单，放在仓库外更稳妥）
+art_apis.json
+*.secrets/
+secrets/
+# 环境变量与证书
+.env
+.env.*
+*.pem
 
+# ===== 第三方与工程中间件 =====
 # 视频工程与渲染中间件，不属于工作台功能
 video_project/
-
 # 第三方项目，请自行 clone（见 README）
 vendor/pixelmon/
 
-# 运行日志与 Python 缓存（日志里含本机绝对路径）
+# ===== 运行产物与缓存 =====
+# 日志里含本机绝对路径
 logs/
 *.log
 __pycache__/
 *.pyc
-
+.pytest_cache/
 # 生成过程中的临时池输出与自测产物
 assets/gen/pool_*/
 assets/out/_selftest_*
+# 运行时用量台账（按本机调用记录，不入库）
+assets/out/usage.json
+# 散落在素材根目录的一次性截图
+assets/_*.png
 
-# 系统垃圾
+# ===== 本地草稿 =====
+# 一次性调试脚本与截图（tools/ 下以 _ 开头的文件）
+tools/_*
+# 计划与草稿
+plans/
+# 本地备份（server.py.bak-* 这类手工快照）
+*.bak-*
+
+# ===== 系统与编辑器 =====
 Thumbs.db
 .DS_Store
 desktop.ini
-
-# 本地备份（server.py.bak-* / *.bak-* 这类手工快照不进库）
-*.bak-*
-
+.idea/
+.vscode/
 # 本地 Python 环境（各自用 py -3 -m venv .venv 生成）
 .venv/

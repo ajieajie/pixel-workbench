@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用手册
+    url: https://github.com/ajieajie/pixel-workbench/blob/main/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C.html
+    about: 8 章图文说明，先看这里再提问
+  - name: 更新日志
+    url: https://github.com/ajieajie/pixel-workbench/blob/main/CHANGELOG.md
+    about: 每个版本改了什么
+  - name: 安全问题
+    url: https://github.com/ajieajie/pixel-workbench/security/advisories/new
+    about: 不要公开贴 Token 或可利用细节，走私密报告

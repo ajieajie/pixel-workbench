@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: 仓库自检（Python ${{ matrix.python-version }}）
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 语法检查
+        run: python -m compileall -q server.py pipeline.py quality.py sprite_anim.py stack_flow.py gen_code.py tools
+
+      - name: 密钥与仓库卫生
+        run: python tools/verify_repo.py
+
+      - name: 冒烟测试（导入核心模块）
+        run: |
+          python - <<'PY'
+          import gen_code, stack_flow
+          img, kind = gen_code.generate("slime", 32, "pico8", 1, True, False)
+          assert img.size == (32, 32), img.size
+          vol, ctx = stack_flow.build("vending", 32, "fengshen", 20261204)
+          layers = stack_flow.slice_layers(vol, ctx)
+          assert len(layers) >= 6, len(layers)
+          assert all(im.size == (32, 32) for im in layers[:3]), "切片尺寸不一致"
+          print("smoke ok:", img.size, kind, len(layers), "layers")
+          PY
