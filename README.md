@@ -5,15 +5,37 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![CI](https://github.com/ajieajie/pixel-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/ajieajie/pixel-workbench/actions/workflows/ci.yml)
 
+### 本地一条龙：生成 → 后处理 → 精灵表 → 素材库。6GB 显存跑通，0 云费，素材可商用。
+
+<img src="assets/readme/hero.gif" width="900" alt="同一个角色：四向 4 帧 / 行走 6 帧 / 攻击 6 帧，全部本地生成">
+
+### 三行跑起来
+
+```bash
+git clone https://github.com/ajieajie/pixel-workbench.git && cd pixel-workbench
+py -3 -m venv .venv && .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+copy config.example.json config.json    # 只填你要用的通道；全空也能跑零模型的两条
+```
+
+然后双击 `像素工作台.html`。没有显卡、没装 ComfyUI 也能先用 **Stack Flow** 和 **纯代码** 两条零模型通道出素材（毫秒级、可复现）。
+
+<details>
+<summary><b>English summary</b></summary>
+
+**Pixel Workbench** — a local-first pixel art pipeline for game developers: generate → post-process → sprite sheet → asset library, all on your own machine.
+
+- 8 generation backends: local ComfyUI, RD Flow 64 (native 64×64), Stack Flow (voxel slicing, zero model), PixelLab, Pollinations, API pool, pure-code, pixelmon
+- 9-step post-processing: background removal, auto-crop, grid snapping, palette quantization, dithering, outline, alpha binarize
+- Sprite sheets: 4×1 turnaround + 6×4 walk/attack, export Godot atlas JSON and Aseprite JSON
+- Measured on an RTX 3060 Laptop 6GB: 768px image in 20–45 s, Stack Flow prop in 0.15–0.6 s, post-process under 1 s
+- Zero cloud cost, MIT licensed, Windows one-click launcher (`注册一键启动.bat`)
+
+Quickstart: `git clone` → `pip install -r requirements.txt` → copy `config.example.json` to `config.json` → double-click `像素工作台.html`.
+No GPU? Use the two zero-model backends — they finish in milliseconds and are fully reproducible.
+
+</details>
+
 > 作者：锦鲤阿杰（[@ajieajie](https://github.com/ajieajie)）｜一个爱用国产 AI 做游戏的博主
-> 仓库：https://github.com/ajieajie/pixel-workbench
-
-一个跑在本地的小工作台：**生成 → 后处理 → 拼精灵表 → 入库**，全流程可控、零成本、素材可商用。
-
-- 前端：`像素工作台.html`（单文件，原生 JS，无构建）
-- 使用手册：`使用手册.html`（单文件，顶栏「使用手册」直接打开）
-- 后端：`server.py`（Python 标准库 + Pillow + numpy）
-- 所有图片处理在本机完成，除了云端生成通道外不上传任何东西
 
 **目录**：[效果预览](#效果预览) · [从仓库拉起](#〇从仓库拉起新机器) · [启动](#一启动) · [功能模块](#二四条功能模块) · [目录结构](#三目录结构) · [pixelmon 与 API 池](#四pixelmon-与-api-池怎么接的) · [常见问题](#五常见问题) · [实测记录](#六实测记录本机-rtx-3060-laptop-6gb) · [参与贡献](#八参与贡献)
 
@@ -21,13 +43,17 @@
 
 ## 效果预览
 
-Stack Flow 的体素切片：3 种配方 × 2 个 seed（64px，封神 24 色，16 方向），同一参数可复现。
+真实产出，没调色、没后期，全部是工作台里点出来的原图：
 
-<img src="assets/out/_stack_samples/seed_matrix.png" width="520" alt="Stack Flow 三配方两 seed 对照">
+<img src="assets/readme/showcase.png" width="900" alt="Stack Flow 切片对照 / 霓虹小楼 / 纯代码 18 类样张 / 52 帧动作图集 / 局部修脸">
 
-单件展开：43 层切片叠出的霓虹小楼（4× 预览）；切片、`stack.json` 与方向表在 `assets/out/stack_neon_tower_20261204/`。
+同一条产线，一个角色走完四向 → 行走 → 攻击，输出 PNG 图集 + JSON：
 
-<img src="assets/out/stack_neon_tower_20261204/preview.png" width="240" alt="霓虹小楼 4× 预览">
+<img src="assets/readme/pipeline.png" width="900" alt="生成 → 后处理 → 精灵表 → 素材库，以及同一角色的四向 / 行走 / 攻击帧">
+
+工作台本体（深色主题，八条生成通道 + 九步后处理 + 素材库）：
+
+<img src="assets/readme/workbench.png" width="620" alt="像素工作台界面">
 
 ---
 
